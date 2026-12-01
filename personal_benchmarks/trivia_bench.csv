@@ -43,3 +43,8 @@
 2026_11_18,openai/gpt-6.2-astra,azure,84
 2026_11_18,openai/gpt-6.2-sol,azure,65
 2026_11_18,google/gemini-4-neon,google-vertex/global,42
+2026_11_28,stepfun/step-5,stepfun/fp8,13
+2026_11_28,hy4-flash,opencode-go,7
+2026_11_28,qwen3.8-flash,opencode-go,5
+2026_11_28,upstage/solar-pro-4-contributor,upstage,4
+2026_11_28,xiaomi/mimo-v2.6-flash-mopd,featherless/fp8,10

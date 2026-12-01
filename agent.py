@@ -29,7 +29,11 @@ from email.utils import parsedate_to_datetime
 from flowmark import reformat_file
 
 MODEL_REGISTRY = {
-    "or-opus55": {"provider": "openrouter", "model": "anthropic/claude-opus-5.5", "endpoint": "amazon-bedrock"},
+    "or-opus55a": {"provider": "openrouter", "model": "anthropic/claude-opus-5.5", "endpoint": "amazon-bedrock"},
+    "or-opus55b": {"provider": "openrouter", "model": "anthropic/claude-opus-5.5", "endpoint": "amazon-bedrock"},
+    "or-opus55c": {"provider": "openrouter", "model": "anthropic/claude-opus-5.5", "endpoint": "amazon-bedrock"},
+    "or-opus55d": {"provider": "openrouter", "model": "anthropic/claude-opus-5.5", "endpoint": "amazon-bedrock"},
+    "or-opus55e": {"provider": "openrouter", "model": "anthropic/claude-opus-5.5", "endpoint": "amazon-bedrock"},
     "or-argon": {"provider": "openrouter", "model": "google/gemini-4-argon", "endpoint": "google-vertex/global"},
     "or-gem38f": {"provider": "openrouter", "model": "google/gemini-3.8-flash", "endpoint": "google-vertex/global/flex"},
     "or-dsv41f": {"provider": "openrouter", "model": "deepseek/deepseek-v4.1-flash-1017", "endpoint": "morph/fp8"},
@@ -54,17 +58,20 @@ MODEL_REGISTRY = {
     "or-ripple": {"provider": "openrouter", "model": "ricursiveai/ripple-65b-preview", "endpoint": "gmicloud/bf16"},
     "or-astra62": {"provider": "openrouter", "model": "openai/gpt-6.2-astra", "endpoint": "azure"},
     "or-sol62": {"provider": "openrouter", "model": "openai/gpt-6.2-sol", "endpoint": "azure"},
+    "or-ink2min": {"provider": "openrouter", "model": "thinkingmachines/inkling-2-mini", "endpoint": "primeintellect/fp4"},
     #
-    "go-argon": {"provider": "opencode-go", "model": "gemini-4-argon"},
     "go-dsv41f": {"provider": "opencode-go", "model": "deepseek-v4.1-flash"},
-    "go-mimo26p": {"provider": "opencode-go", "model": "mimo-v2.6-pro"},
-    "go-grok47": {"provider": "opencode-go", "model": "grok-4.7"},
+    "go-glm53f": {"provider": "opencode-go", "model": "glm-5.3-flash"},
     "go-glm53": {"provider": "opencode-go", "model": "glm-5.3"},
-    "go-luna6": {"provider": "opencode-go", "model": "gpt-6-luna"},
-    "go-kimi31p": {"provider": "opencode-go", "model": "kimi-k3.1-pro"},
+    "go-qwen38f": {"provider": "opencode-go", "model": "qwen3.8-flash"},
+    #
+    "go-hy4f": {"provider": "opencode-go", "model": "hy4-flash"},
+    "go-muse12": {"provider": "opencode-go", "model": "muse-spark-1.2-contributor"},
+    "go-muse13": {"provider": "opencode-go", "model": "muse-spark-1.3-contributor"},
+    "go-mimo26f": {"provider": "opencode-go", "model": "mimo-v2.6-flash"},
+    "go-mimo26p": {"provider": "opencode-go", "model": "mimo-v2.6-pro"},
     "go-beam": {"provider": "opencode-go", "model": "beam-free"},
     "go-iceman": {"provider": "opencode-go", "model": "iceman-contributor-free"},
-    "go-qwen4max": {"provider": "opencode-go", "model": "qwen4-max"},
     #
     "mo-dsv41f": {"provider": "morphllm", "model": "morph-dsv41flash-1017"},
     #
@@ -4495,6 +4502,7 @@ def make_system_prompt():
         "- **Environment:** Record observed tool, harness, or environment failures and the workarounds tried. Omit this section on clean runs with no failures, and suggest harness changes only when tied to evidence.\n"
         "- **Continuity:** Give extra detail about your last few actions for a smooth handoff if there is a follow-up task. Avoid speculating about next steps; the user may want to go in other directions after reviewing this report.\n"
         "\nRead the report once after writing it: verify every path and number, remove any em dashes, spaced hyphens, or LLM-style filler, and check that the user can scan it quickly. Then end the session with a short text-only reply.\n"
+        "\n\n---\n\nThe first user message immediately following this system prompt is the primary input from the user this session:\n\n"
     )
     if OPENCODE_MODE:
         prompt = prompt.replace("\n### ", "\n# ").replace("\n## ", "\n# ")

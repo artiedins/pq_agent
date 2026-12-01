@@ -1,4 +1,4 @@
-2026_10_22,anthropic/claude-opus-5.5,amazon-bedrock,99.5763
+2026_10_22,anthropic/claude-opus-5.5,amazon-bedrock,98.6361
 2026_10_22,anthropic/claude-sonnet-5.5,amazon-bedrock,85.5904
 2026_10_22,deepseek-v4.1-flash,opencode-go,94.3812
 2026_10_22,deepseek/deepseek-v4.1-flash-1017,morph/fp8,97.7315
