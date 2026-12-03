@@ -172,7 +172,7 @@ fi
 
 ENV_ARGS=()
 for name in PQ_MODEL PQ_PLAYWRIGHT PQ_OPENCODE PQ_BROWSE_ASSIST \
-            PQ_PREVIOUS_SESSIONS PQ_LIVE_INBOX DEBUG_PROMPTS; do
+            PQ_PREVIOUS_SESSIONS PQ_LIVE_INBOX PQ_LOCAL_URL DEBUG_PROMPTS; do
     if [ -n "${!name:-}" ]; then
         ENV_ARGS+=(--setenv "$name" "${!name}")
     fi
@@ -219,6 +219,17 @@ for dev in /dev/nvidia[0-9]* /dev/nvidiactl /dev/nvidia-modeset /dev/nvidia-uvm 
         gpu_bound=1
     fi
 done
+# NVIDIA 580+ open driver / GB10 NVML and CUDA check /sys/module/nvidia*/initstate
+# and /sys/devices/system/{cpu,memory,node}; without them cuInit fails with 304 and
+# nvidia-smi exits 17 ("GPU access blocked by the operating system").
+if [ "$gpu_bound" = 1 ]; then
+    for syspath in /sys/devices/system /sys/module/nvidia /sys/module/nvidia_uvm \
+                   /sys/module/nvidia_modeset /sys/module/nvidia_drm; do
+        if [ -e "$syspath" ]; then
+            GPU_ARGS+=(--ro-bind "$syspath" "$syspath")
+        fi
+    done
+fi
 
 # .pq holds operator-only material (held-out checks) that the agent must not read.
 # Shadow it with an empty tmpfs when present; refuse symlinks or plain files.

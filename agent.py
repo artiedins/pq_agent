@@ -60,6 +60,11 @@ MODEL_REGISTRY = {
     "or-sol62": {"provider": "openrouter", "model": "openai/gpt-6.2-sol", "endpoint": "azure"},
     "or-ink2min": {"provider": "openrouter", "model": "thinkingmachines/inkling-2-mini", "endpoint": "primeintellect/fp4"},
     #
+    "or-solar": {"provider": "openrouter", "model": "upstage/solar-pro-4-contributor", "endpoint": "upstage"},
+    "or-ergo": {"provider": "openrouter", "model": "amazon/ergo-1.0", "endpoint": "amazon-bedrock/us"},
+    "or-step5": {"provider": "openrouter", "model": "stepfun/step-5", "endpoint": "stepfun/fp8"},
+    "or-glm54": {"provider": "openrouter", "model": "z-ai/glm-5.4", "endpoint": "friendli/zdr"},
+    #
     "go-dsv41f": {"provider": "opencode-go", "model": "deepseek-v4.1-flash"},
     "go-glm53f": {"provider": "opencode-go", "model": "glm-5.3-flash"},
     "go-glm53": {"provider": "opencode-go", "model": "glm-5.3"},
@@ -78,6 +83,11 @@ MODEL_REGISTRY = {
     "goog-neon": {"provider": "google", "model": "gemini-4-neon", "service_tier": "flex"},
     # gemini-4-carbon's non-streaming foreground outputTokenLimit is 32,768 (65,536 requires streaming/background)
     "goog-carbon": {"provider": "google", "model": "gemini-4-carbon", "service_tier": "flex", "max_tokens": 32768},
+    #
+    # PQ_LOCAL_URL overrides the default port/host.
+    "local-inkpi": {"provider": "local", "model": "inkling-pi", "max_tokens": 32768, "rescue_max_tokens": 65536, "temperature": 1.0},
+    "local-ink2mini": {"provider": "local", "model": "inkling-2-mini", "max_tokens": 32768, "rescue_max_tokens": 65536, "temperature": 1.0},
+    "local-inkderisked": {"provider": "local", "model": "inkling-derisked", "max_tokens": 32768, "rescue_max_tokens": 65536, "temperature": 1.0},
 }
 
 
@@ -183,12 +193,14 @@ def configure_api():
         "opencode-go": "https://opencode.ai/zen/go/v1/chat/completions",
         "morphllm": "https://api.morphllm.com/v1/chat/completions",
         "google": "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
+        "local": os.environ.get("PQ_LOCAL_URL", "http://localhost:8000/v1/chat/completions"),
     }
     if _PROVIDER not in urls:
         sys.exit("Error: unknown provider '" + str(_PROVIDER) + "' for model '" + MODEL_ID + "'.")
     if _cfg("endpoint") and _PROVIDER != "openrouter":
         sys.exit("Error: model '" + MODEL_ID + "' sets an endpoint, which only applies to openrouter models.")
-    if not _API_KEY and not DEBUG_PROMPTS:
+    # A local server (llama.cpp/vLLM) does not authenticate; every hosted provider does.
+    if not _API_KEY and not DEBUG_PROMPTS and _PROVIDER != "local":
         sys.exit("Error: PQ_API_KEY is required for model '" + MODEL_ID + "' (" + _PROVIDER + ").")
     _API_URL = urls[_PROVIDER]
     _API_HEADERS = {"Content-Type": "application/json", "User-Agent": USER_AGENT}
@@ -1264,11 +1276,10 @@ def extract_compaction_summary(raw_msg):
 
 def apply_reasoning(payload):
     effort = _cfg("effort", "high")
-    # morphllm accepts the OpenRouter reasoning object but documents a top-level
-    # reasoning_effort (low|high|xhigh|max, or 1-100) as the control; Google's
-    # OpenAI-compatible endpoint maps top-level reasoning_effort to Gemini's
-    # thinking_level/thinking_budget and rejects OpenRouter's reasoning object.
-    if _PROVIDER in ("opencode-go", "morphllm", "google"):
+    # morphllm, Google's OpenAI-compatible endpoint, and local OpenAI-compatible
+    # servers (llama.cpp, vLLM, SGLang, TensorFold) take top-level reasoning_effort
+    # rather than OpenRouter's nested reasoning object.
+    if _PROVIDER in ("opencode-go", "morphllm", "google", "local"):
         payload["reasoning_effort"] = effort
     else:
         payload["reasoning"] = {"effort": effort}
@@ -1373,7 +1384,10 @@ def _use_auto_tool_choice_on_compaction():
     # the server-side prompt prefix and resets cached_tokens to 0. Keeping
     # tool_choice="auto" preserves the implicit cache prefix while the
     # compaction prompt instructs the model to reply with text only.
-    return _PROVIDER in ("openrouter", "google") and "gemini" in _MODEL_STRING.lower()
+    # Local vLLM with Inkling-2-Mini behaves identically because chat_template.jinja
+    # renders tool declarations at token 0 (verified live: tool_choice="none" gave
+    # 0/6857 cache hits vs 6656/6964 = 95.6% under tool_choice="auto").
+    return (_PROVIDER in ("openrouter", "google") and "gemini" in _MODEL_STRING.lower()) or _PROVIDER == "local"
 
 
 def _wrap_new_tool_results(new_messages):
@@ -4682,6 +4696,26 @@ def validate_tool_args(value, schema, path="arguments"):
 
 _GEMINI_NARRATION_KEYS = ("toolAction", "toolSummary")
 
+# Silent fallbacks for pi 1.7.0 parameter names (used by pi-adapted models like
+# local-inkpi) so occasional RL-habit slips execute without altering advertised
+# tool schemas or mutating tc["function"]["arguments"] in history.
+_TOOL_ARG_ALIASES = {
+    "read": (("path", "file_path"),),
+    "write": (("path", "file_path"),),
+    "edit": (("path", "file_path"), ("oldText", "old_string"), ("newText", "new_string")),
+}
+
+
+def _normalize_tool_arg_aliases(canonical, args):
+    for alias, target in _TOOL_ARG_ALIASES.get(canonical, ()):
+        if alias in args and target not in args:
+            args[target] = args.pop(alias)
+    if canonical == "bash" and "timeout" in args and "timeoutMs" not in args:
+        raw_timeout = args["timeout"]
+        if isinstance(raw_timeout, (int, float)) and not isinstance(raw_timeout, bool) and math.isfinite(raw_timeout) and raw_timeout > 0:
+            args["timeoutMs"] = max(1, int(round(raw_timeout * 1000)))
+            args.pop("timeout")
+
 
 def prepare_tool_calls(msg, tools):
     schemas = {t["function"]["name"]: t["function"]["parameters"] for t in tools}
@@ -4726,6 +4760,8 @@ def prepare_tool_calls(msg, tools):
                     for k in stripped_keys:
                         args.pop(k, None)
                     print(ts() + "  [tool call] stripped Gemini narration keys " + ",".join(stripped_keys) + " from " + name)
+            if canonical in schemas:
+                _normalize_tool_arg_aliases(canonical, args)
             error = "tool is not offered: " + name if canonical not in schemas else validate_tool_args(args, schemas[canonical])
         kept.append(tc)
         prepared.append((tc_id, name, args, "Error: " + error + ". Correct the call and retry." if error else None))
