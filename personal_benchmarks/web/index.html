@@ -12,7 +12,7 @@
       }
     } catch (e) {}
   </script>
-  <title>Composite Intelligence Benchmark (Nov 2026) | Model Score &amp; Cost Analysis</title>
+  <title>Composite Intelligence Benchmark (Dec 2026) | Model Score &amp; Cost Analysis</title>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -23,10 +23,10 @@
       <div class="title-block">
         <div class="title-row">
           <h1>Composite Intelligence Benchmark</h1>
-          <span class="version-pill" id="suite-version">Nov 2026</span>
+          <span class="version-pill" id="suite-version">Dec 2026</span>
         </div>
         <p class="subtitle" id="suite-subtitle">
-          Equal-weight mean of ADEV Bench, TB Science (TBS01), and Trivia Bench across 27 evaluated models, highlighting Honeywell Aerospace AWS GovCloud and on-prem open-weight options.
+          Weighted mean of ADEV Bench, TB Science (TBS01), SWE Atlas, and Trivia Bench (Trivia at one third weight) across <span id="model-count">42</span> evaluated models, highlighting Honeywell Aerospace AWS GovCloud and on-prem open-weight options.
         </p>
       </div>
 
@@ -52,7 +52,7 @@
         <span class="control-label">Honeywell Aerospace Eligibility</span>
         <div class="pill-row" id="tier-filters" role="group" aria-label="Spotlight Honeywell compliance tier">
           <button type="button" class="filter-pill" data-tier="all" aria-pressed="true">
-            All Models <span class="pill-count">27</span>
+            All Models <span class="pill-count" id="all-model-count">42</span>
           </button>
           <button type="button" class="filter-pill pill-eligible" data-tier="eligible" aria-pressed="false">
             <svg aria-hidden="true" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6">
@@ -90,7 +90,7 @@
         <div class="card-heading-group">
           <h2 id="bar-chart-heading">1. Composite Benchmark Score by Model</h2>
           <p class="card-subtitle">
-            Equal-weight average of ADEV Bench, TB Science (TBS01), and Trivia Bench (0 to 100 scale, zero baseline, sorted descending). Hatched bars mark on-prem open-weight models.
+            Weighted mean of ADEV Bench, TB Science (TBS01), SWE Atlas, and Trivia Bench, with Trivia counted at one third weight (0 to 100 scale, zero baseline, sorted descending). Hatched bars mark on-prem open-weight models.
           </p>
         </div>
         <div class="card-key" aria-label="Compliance bar indicators">
@@ -112,7 +112,7 @@
       <figure class="chart-figure">
         <div class="chart-stage" id="bar-chart-stage"></div>
         <figcaption class="chart-caption">
-          Hover or focus any row to inspect individual ADEV, TB Science, and Trivia scores and highlight the same model on the cost scatter plot below. Best AWS GovCloud model: GPT-5.6 Terra (46.0). Best on-prem open-weight non-Chinese model: Ripple 65B (31.7).
+          Hover or focus any row to inspect individual ADEV, TB Science, SWE Atlas, and Trivia scores and highlight the same model on the cost scatter plot below. Best AWS GovCloud model: <span id="best-gov">GPT-5.6 Terra</span>. Best on-prem open-weight non-Chinese model: <span id="best-open">Inkling 2 Small</span>.
         </figcaption>
       </figure>
     </article>
@@ -122,7 +122,7 @@
         <div class="card-heading-group">
           <h2 id="scatter-chart-heading">2. Composite Benchmark Score vs. Task Cost</h2>
           <p class="card-subtitle">
-            Composite 3-benchmark score against total task cost from <code>cost_data.csv</code> (USD). Upper-left indicates better score per dollar; dashed line traces the paid cost-efficiency frontier.
+            Composite four-benchmark weighted score against total task cost from <code>cost_data.csv</code> (USD). Upper-left indicates better score per dollar; dashed line traces the paid cost-efficiency frontier.
           </p>
         </div>
         <div class="scatter-controls">
@@ -139,16 +139,43 @@
       <figure class="chart-figure">
         <div class="chart-stage" id="scatter-chart-stage"></div>
         <figcaption class="chart-caption" id="scatter-caption">
-          Shapes distinguish Honeywell eligibility without relying on color alone: crimson-ringed squares mark AWS GovCloud models, emerald-ringed diamonds mark on-prem open-weight non-Chinese models, and circles mark standard commercial or Chinese-origin models. All 27 models report a positive task cost, so the log axis covers the full price range from $0.10 to $26.54.
+          Shapes distinguish Honeywell eligibility without relying on color alone: crimson-ringed squares mark AWS GovCloud models, emerald-ringed diamonds mark on-prem open-weight non-Chinese models, and circles mark standard commercial or Chinese-origin models. Every model reports a positive task cost, so the log axis covers the full price range from <span id="cost-range">$0.06 to $5.01</span>. Labels go to the top ten models, the Honeywell highlights, and the frontier; hover any other point for its exact numbers.
+        </figcaption>
+      </figure>
+    </article>
+
+    <article class="chart-card" aria-labelledby="go-chart-heading">
+      <header class="card-header">
+        <div class="card-heading-group">
+          <h2 id="go-chart-heading">3. Composite Benchmark Score vs. OpenCode Go Allowance</h2>
+          <p class="card-subtitle">
+            Composite four-benchmark weighted score against the calls per 5-hour window that OpenCode Go publishes for each served model (<code>opencode-go.md</code>). Upper-right means more calls per window at that score; the dashed line traces the Go allowance frontier.
+          </p>
+        </div>
+        <div class="scatter-controls">
+          <div class="segmented" role="group" aria-label="Calls per 5 hours axis scale">
+            <button type="button" class="seg-btn" data-go-scale="log" aria-pressed="true">Log Scale</button>
+            <button type="button" class="seg-btn" data-go-scale="linear" aria-pressed="false">Linear Scale</button>
+          </div>
+          <button type="button" class="toggle-chip" id="go-frontier-toggle" aria-pressed="true">
+            Go Frontier
+          </button>
+        </div>
+      </header>
+
+      <figure class="chart-figure">
+        <div class="chart-stage" id="go-chart-stage"></div>
+        <figcaption class="chart-caption">
+          Only models that are served on OpenCode Go and carry a composite score are plotted: <span id="go-model-count">15</span> models. <span id="go-unmetered">Beam Free and Iceman Contributor</span> are unmetered on the plan, so they have no calls figure and no place on this axis. Shapes and lab colors match chart 2, and the compliance and lab filters above dim the same way here.
         </figcaption>
       </figure>
     </article>
 
     <details class="data-drawer">
-      <summary>View underlying benchmark and cost data table (27 models)</summary>
+      <summary>View underlying benchmark and cost data table (<span id="table-model-count">42</span> models)</summary>
       <div class="table-wrapper" tabindex="0" role="region" aria-labelledby="data-table-caption">
         <table id="benchmark-table">
-          <caption id="data-table-caption">Whitelisted model composite scores, sub-benchmarks, task cost, and Honeywell eligibility</caption>
+          <caption id="data-table-caption">Model composite scores, four sub-benchmarks (Trivia at one third weight), task cost, and Honeywell eligibility</caption>
           <thead>
             <tr>
               <th scope="col">Rank</th>
@@ -157,9 +184,11 @@
               <th scope="col">Honeywell Status</th>
               <th scope="col" class="num">ADEV</th>
               <th scope="col" class="num">TB Science</th>
+              <th scope="col" class="num">SWE Atlas</th>
               <th scope="col" class="num">Trivia</th>
               <th scope="col" class="num">Composite</th>
               <th scope="col" class="num">Task Cost</th>
+              <th scope="col" class="num">Go Calls / 5h</th>
             </tr>
           </thead>
           <tbody id="benchmark-table-body"></tbody>
@@ -170,7 +199,7 @@
 
   <footer class="site-footer">
     <p id="footer-meta">
-      Data sourced from local evaluation CSVs (<code>adev_bench.csv</code>, <code>tbs01_bench.csv</code>, <code>trivia_bench.csv</code>, <code>cost_data.csv</code>), deduplicated to the 27 whitelisted model endpoints.
+      Data sourced from local evaluation CSVs (<code>adev_bench.csv</code>, <code>tbs01_bench.csv</code>, <code>swe_atlas_bench.csv</code>, <code>trivia_bench.csv</code>, <code>cost_data.csv</code>), one row per evaluated model endpoint, and the OpenCode Go allowance table in <code>opencode-go.md</code>.
     </p>
   </footer>
 

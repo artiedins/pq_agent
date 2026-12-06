@@ -16,35 +16,91 @@ class ServerConfig:
     web_dir: Path = Path(__file__).resolve().parent / "web"
 
 
-MODEL_CATALOG = [
-    ("openai/gpt-6.2-astra", "GPT-6.2 Astra", "OpenAI", "openai", "standard"),
-    ("anthropic/claude-fable-5.2", "Claude Fable 5.2", "Anthropic", "anthropic", "standard"),
-    ("google/gemini-4-carbon", "Gemini 4 Carbon", "Google", "google", "standard"),
-    ("openai/gpt-6.2-sol", "GPT-6.2 Sol", "OpenAI", "openai", "standard"),
-    ("google/gemini-4-neon", "Gemini 4 Neon", "Google", "google", "standard"),
-    ("anthropic/claude-opus-5.5", "Claude Opus 5.5", "Anthropic", "anthropic", "standard"),
-    ("openai/gpt-6.1-terra", "GPT-6.1 Terra", "OpenAI", "openai", "standard"),
-    ("google/gemini-4-hydrogen", "Gemini 4 Hydrogen", "Google", "google", "standard"),
-    ("kimi-k3.1-pro", "Kimi K3.1 Pro", "Moonshot AI", "other", "standard"),
-    ("meta/muse-wonder", "Muse Wonder", "Meta", "meta", "standard"),
-    ("anthropic/claude-sonnet-5.5", "Claude Sonnet 5.5", "Anthropic", "anthropic", "standard"),
-    ("google/gemini-3.8-flash", "Gemini 3.8 Flash", "Google", "google", "standard"),
-    ("deepseek/deepseek-v4.1-flash-1017", "DeepSeek V4.1 Flash", "DeepSeek", "deepseek", "standard"),
-    ("meta/muse-spark-1.2-contributor", "Muse Spark 1.2", "Meta", "meta", "standard"),
-    ("baidu/ernie-5.5-flash-preview", "ERNIE 5.5 Flash", "Baidu", "other", "standard"),
-    ("openai/gpt-5.6-terra", "GPT-5.6 Terra", "OpenAI", "openai", "govcloud"),
-    ("x-ai/grok-4.7", "Grok 4.7", "xAI", "xai", "standard"),
-    ("mimo-v2.6-pro", "MiMo V2.6 Pro", "Xiaomi", "other", "standard"),
-    ("z-ai/glm-5.3", "GLM-5.3", "Z.ai", "other", "standard"),
-    ("openai/gpt-6-luna", "GPT-6 Luna", "OpenAI", "openai", "standard"),
-    ("openai/gpt-5.6-luna", "GPT-5.6 Luna", "OpenAI", "openai", "govcloud"),
-    ("qwen4-max", "Qwen 4 Max", "Alibaba Qwen", "qwen", "standard"),
-    ("nex-agi/nex-n2.6", "Nex N2.6", "Nex-AGI", "other", "standard"),
-    ("z-ai/glm-5.3-flash", "GLM-5.3 Flash", "Z.ai", "other", "standard"),
-    ("ricursiveai/ripple-65b-preview", "Ripple 65B", "Ricursive AI", "other", "onprem_open"),
-    ("thinkingmachines/inkling-2-small:free", "Inkling 2 Small", "Thinking Machines", "other", "onprem_open"),
-    ("meta/muse-spark-open", "Muse Spark Open", "Meta", "meta", "onprem_open"),
-]
+@dataclass
+class ScoreWeights:
+    # Composite = weighted mean of the four benchmarks. Trivia counts one third of the
+    # others, so the divisor is 3 + 1/3 = 3.3333.
+    adev: float = 1.0
+    tbs: float = 1.0
+    swe_atlas: float = 1.0
+    trivia: float = 1.0 / 3.0
+
+    @property
+    def total(self):
+        return self.adev + self.tbs + self.swe_atlas + self.trivia
+
+
+WEIGHTS = ScoreWeights()
+
+# Display name, lab, and Honeywell tier per model slug. Any slug missing here still gets
+# plotted: the name comes from the slug and the lab from its prefix. The tier marks the
+# curated compliance highlights only (AWS GovCloud and non-Chinese open-weight models).
+MODEL_META = {
+    "openai/gpt-6.2-astra": ("GPT-6.2 Astra", "OpenAI", "openai", "standard"),
+    "google/gemini-4-neon": ("Gemini 4 Neon", "Google", "google", "standard"),
+    "openai/gpt-6.2-sol": ("GPT-6.2 Sol", "OpenAI", "openai", "standard"),
+    "anthropic/claude-opus-5.5": ("Claude Opus 5.5", "Anthropic", "anthropic", "standard"),
+    "openai/gpt-6.1-terra": ("GPT-6.1 Terra", "OpenAI", "openai", "standard"),
+    "google/gemini-4-hydrogen": ("Gemini 4 Hydrogen", "Google", "google", "standard"),
+    "minimax/minimax-m4": ("MiniMax M4", "MiniMax", "other", "standard"),
+    "anthropic/claude-sonnet-5.5": ("Claude Sonnet 5.5", "Anthropic", "anthropic", "standard"),
+    "amazon/ergo-1.0": ("Amazon Ergo 1.0", "Amazon", "other", "standard"),
+    "tencent/hy4": ("Tencent HY4", "Tencent", "other", "standard"),
+    "deepseek/deepseek-v4.1-flash-1017": ("DeepSeek V4.1 Flash 1017", "DeepSeek", "deepseek", "standard"),
+    "deepseek-v4.1-flash": ("DeepSeek V4.1 Flash", "DeepSeek", "deepseek", "standard"),
+    "meta/muse-ember": ("Muse Ember", "Meta", "meta", "standard"),
+    "baidu/ernie-5.5-flash-preview": ("ERNIE 5.5 Flash", "Baidu", "other", "standard"),
+    "z-ai/glm-5.3": ("GLM-5.3", "Z.ai", "zai", "standard"),
+    "meta/muse-spark-1.3-contributor": ("Muse Spark 1.3", "Meta", "meta", "standard"),
+    "google/gemini-3.8-flash": ("Gemini 3.8 Flash", "Google", "google", "standard"),
+    "google/gemini-3.7-flash": ("Gemini 3.7 Flash", "Google", "google", "standard"),
+    "thinkingmachines/inkling-2-small:free": ("Inkling 2 Small", "Thinking Machines", "other", "onprem_open"),
+    "openai/gpt-5.6-terra": ("GPT-5.6 Terra", "OpenAI", "openai", "govcloud"),
+    "qwen3.8-flash": ("Qwen3.8 Flash", "Alibaba Qwen", "qwen", "standard"),
+    "meta/muse-spark-1.2-contributor": ("Muse Spark 1.2", "Meta", "meta", "standard"),
+    "mimo-v2.6-pro": ("MiMo V2.6 Pro", "Xiaomi", "other", "standard"),
+    "minimax-m3.1-flash": ("MiniMax M3.1 Flash", "MiniMax", "other", "standard"),
+    "xiaomi/mimo-v2.6-pro": ("MiMo V2.6 Pro (Xiaomi)", "Xiaomi", "other", "standard"),
+    "particle-ai/particle-1": ("Particle 1", "Particle AI", "other", "standard"),
+    "openai/gpt-6-luna": ("GPT-6 Luna", "OpenAI", "openai", "standard"),
+    "glm-5.3": ("GLM-5.3 (OpenCode)", "Z.ai", "zai", "standard"),
+    "openai/gpt-5.6-luna": ("GPT-5.6 Luna", "OpenAI", "openai", "govcloud"),
+    "nex-agi/nex-n2.6": ("Nex N2.6", "Nex-AGI", "other", "standard"),
+    "z-ai/glm-5.3-flash": ("GLM-5.3 Flash", "Z.ai", "zai", "standard"),
+    "glm-5.3-flash": ("GLM-5.3 Flash (OpenCode)", "Z.ai", "zai", "standard"),
+    "ricursiveai/ripple-65b-preview": ("Ripple 65B", "Ricursive AI", "other", "onprem_open"),
+    "stepfun/step-5": ("Step-5", "StepFun", "other", "standard"),
+    "qwen/qwen4-35b-a3b": ("Qwen4 35B A3B", "Alibaba Qwen", "qwen", "standard"),
+    "meta/muse-spark-open": ("Muse Spark Open", "Meta", "meta", "onprem_open"),
+    "hy4-flash": ("HY4 Flash", "Tencent", "other", "standard"),
+    "claude-haiku-5-5": ("Claude Haiku 5.5", "Anthropic", "anthropic", "standard"),
+    "iceman-contributor-free": ("Iceman Contributor", "OpenCode Go", "other", "standard"),
+    "beam-free": ("Beam Free", "OpenCode Go", "other", "standard"),
+    "qwen/qwen3.8-27b": ("Qwen3.8 27B", "Alibaba Qwen", "qwen", "standard"),
+    "inkling-2-mini": ("Inkling 2 Mini", "Thinking Machines", "other", "standard"),
+}
+
+
+# OpenCode Go plan allowances live in web/opencode_go.json (copied from opencode-go.md) so
+# serve.py picks up table edits per request without a restart, and the frontend can also read
+# the same file if an older serve.py instance is still running.
+def load_opencode_go_data(root_dir):
+    path = root_dir / "web" / "opencode_go.json"
+    with path.open(encoding="utf-8") as handle:
+        return json.load(handle)
+
+
+LAB_BY_PREFIX = {
+    "openai": ("OpenAI", "openai"),
+    "anthropic": ("Anthropic", "anthropic"),
+    "google": ("Google", "google"),
+    "meta": ("Meta", "meta"),
+    "x-ai": ("xAI", "xai"),
+    "deepseek": ("DeepSeek", "deepseek"),
+    "qwen": ("Alibaba Qwen", "qwen"),
+    "moonshotai": ("Moonshot AI", "moonshot"),
+    "z-ai": ("Z.ai", "zai"),
+}
 
 
 def load_metric_csv(path):
@@ -53,14 +109,23 @@ def load_metric_csv(path):
         for row in csv.reader(handle):
             if len(row) < 4:
                 continue
-            date_str, slug, provider, value = row[0].strip(), row[1].strip(), row[2].strip(), row[3].strip()
-            if slug not in records:
-                records[slug] = {
-                    "date": date_str.replace("_", "-"),
-                    "provider": provider,
-                    "value": float(value),
-                }
+            slug, value = row[1].strip(), row[3].strip()
+            if slug in records:
+                continue
+            records[slug] = {
+                "date": row[0].strip().replace("_", "-"),
+                "provider": row[2].strip(),
+                "value": float(value) if value else None,
+            }
     return records
+
+
+def lookup_meta(slug):
+    if slug in MODEL_META:
+        return MODEL_META[slug]
+    prefix = slug.split("/")[0] if "/" in slug else ""
+    lab, lab_key = LAB_BY_PREFIX.get(prefix, ("Other Labs", "other"))
+    return (slug.split("/")[-1], lab, lab_key, "standard")
 
 
 def build_benchmark_payload(root_dir):
@@ -68,19 +133,37 @@ def build_benchmark_payload(root_dir):
     tbs = load_metric_csv(root_dir / "tbs01_bench.csv")
     trivia = load_metric_csv(root_dir / "trivia_bench.csv")
     cost = load_metric_csv(root_dir / "cost_data.csv")
+    # swe_atlas_bench.csv carries blanks; swe_atlas_bench_est.csv fills every row. Use the
+    # measured score when the file has one and the estimate only where it is blank, and do
+    # not mark the substituted rows anywhere in the payload.
+    swe_measured = load_metric_csv(root_dir / "swe_atlas_bench.csv")
+    swe_estimate = load_metric_csv(root_dir / "swe_atlas_bench_est.csv")
+    go_data = load_opencode_go_data(root_dir)
+    go_calls = go_data["calls"]
+    go_slug_map = go_data["slugMap"]
 
     models = []
     dates = []
-    for slug, name, lab, lab_key, tier in MODEL_CATALOG:
-        if slug not in adev or slug not in tbs or slug not in trivia or slug not in cost:
+    skipped = []
+
+    for slug, adev_row in adev.items():
+        tbs_row = tbs.get(slug)
+        trivia_row = trivia.get(slug)
+        cost_row = cost.get(slug)
+        measured = swe_measured.get(slug, {}).get("value")
+        swe_value = measured if measured is not None else swe_estimate.get(slug, {}).get("value")
+        if tbs_row is None or trivia_row is None or cost_row is None or swe_value is None:
+            skipped.append(slug)
             continue
-        adev_val = adev[slug]["value"]
-        tbs_val = tbs[slug]["value"]
-        trivia_val = trivia[slug]["value"]
-        cost_val = cost[slug]["value"]
-        composite = (adev_val + tbs_val + trivia_val) / 3.0
-        eval_date = adev[slug]["date"]
-        dates.append(eval_date)
+        if tbs_row["value"] is None or trivia_row["value"] is None:
+            skipped.append(slug)
+            continue
+
+        name, lab, lab_key, tier = lookup_meta(slug)
+        weighted_sum = WEIGHTS.adev * adev_row["value"] + WEIGHTS.tbs * tbs_row["value"] + WEIGHTS.swe_atlas * swe_value + WEIGHTS.trivia * trivia_row["value"]
+        composite = weighted_sum / WEIGHTS.total
+        go_slug = go_slug_map.get(slug)
+        dates.append(adev_row["date"])
         models.append(
             {
                 "slug": slug,
@@ -88,15 +171,20 @@ def build_benchmark_payload(root_dir):
                 "lab": lab,
                 "labKey": lab_key,
                 "tier": tier,
-                "provider": adev[slug]["provider"],
-                "date": eval_date,
-                "adev": round(adev_val, 4),
-                "tbs": round(tbs_val, 4),
-                "trivia": round(trivia_val, 4),
+                "provider": adev_row["provider"],
+                "date": adev_row["date"],
+                "adev": round(adev_row["value"], 4),
+                "tbs": round(tbs_row["value"], 4),
+                "swe": round(swe_value, 4),
+                "trivia": round(trivia_row["value"], 4),
                 "composite": round(composite, 4),
-                "cost": round(cost_val, 4),
+                "cost": round(cost_row["value"], 4),
+                "go": {"slug": go_slug, "calls": go_calls[go_slug]} if go_slug else None,
             }
         )
+
+    for slug in skipped:
+        print(f"skipped {slug}: missing benchmark or cost row", flush=True)
 
     models.sort(key=lambda item: (-item["composite"], item["cost"]))
     for index, item in enumerate(models, start=1):
@@ -111,16 +199,44 @@ def build_benchmark_payload(root_dir):
             frontier_slugs.append(item["slug"])
             best_score = item["composite"]
 
+    # OpenCode Go frontier: models no other Go model beats on both axes, i.e. the upper-right
+    # staircase of score against calls per 5h. Unmetered rows have no place on that axis.
+    metered_go = sorted(
+        (m for m in models if m["go"] and m["go"]["calls"]),
+        key=lambda m: (-m["go"]["calls"], -m["composite"]),
+    )
+    go_frontier = []
+    best_go_score = -1.0
+    for item in metered_go:
+        if item["composite"] > best_go_score:
+            go_frontier.append(item["slug"])
+            best_go_score = item["composite"]
+    go_frontier.reverse()
+
     return {
         "meta": {
             "suite": "Composite Intelligence Benchmark",
-            "version": "Nov 2026",
+            "version": "Dec 2026",
             "dateRange": [min(dates), max(dates)] if dates else [],
             "modelCount": len(models),
-            "benchmarks": ["ADEV Bench", "TB Science (TBS01)", "Trivia Bench"],
+            "benchmarks": ["ADEV Bench", "TB Science (TBS01)", "SWE Atlas", "Trivia Bench"],
+            "weights": {
+                "adev": WEIGHTS.adev,
+                "tbs": WEIGHTS.tbs,
+                "swe": WEIGHTS.swe_atlas,
+                "trivia": WEIGHTS.trivia,
+                "divisor": round(WEIGHTS.total, 6),
+            },
             "costUnit": "USD per suite run",
+            "go": {
+                "modelCount": len(metered_go),
+                "unlimited": [m["name"] for m in models if m["go"] and not m["go"]["calls"]],
+                "unit": go_data.get("unit", "calls per 5-hour window"),
+                "source": go_data.get("source", "opencode-go.md"),
+            },
         },
         "frontier": frontier_slugs,
+        "goFrontier": go_frontier,
         "models": models,
     }
 

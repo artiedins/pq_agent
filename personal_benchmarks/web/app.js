@@ -8,6 +8,8 @@ const LAB_META = [
   { key: "xai", label: "xAI", cssVar: "--lab-xai" },
   { key: "deepseek", label: "DeepSeek", cssVar: "--lab-deepseek" },
   { key: "qwen", label: "Qwen", cssVar: "--lab-qwen" },
+  { key: "moonshot", label: "Moonshot AI", cssVar: "--lab-moonshot" },
+  { key: "zai", label: "Z.ai", cssVar: "--lab-zai" },
   { key: "other", label: "Other Labs", cssVar: "--lab-other" },
 ];
 
@@ -41,6 +43,8 @@ const state = {
   labFilter: null,
   scale: "log",
   showFrontier: true,
+  scaleGo: "log",
+  showGoFrontier: true,
   hoveredSlug: null,
 };
 
@@ -195,8 +199,8 @@ function renderBarChart() {
   const width = 1040;
   const topPad = 42;
   const bottomPad = 46;
-  const rowH = 34;
-  const barH = 20;
+  const rowH = 32;
+  const barH = 19;
   const chartLeft = 248;
   const chartRight = 986;
   const chartW = chartRight - chartLeft;
@@ -211,7 +215,7 @@ function renderBarChart() {
 
   svg.appendChild(svgEl("title", { id: "bar-svg-title" }, "Composite Benchmark Score Horizontal Bar Chart"));
   svg.appendChild(svgEl("desc", { id: "bar-svg-desc" },
-    "Horizontal bar chart ranking 27 AI models from highest to lowest equal-weight mean of ADEV Bench, TB Science, and Trivia Bench on a 0 to 100 zero-baseline scale, highlighting two AWS GovCloud models and three on-prem open-weight non-Chinese models."
+    `Horizontal bar chart ranking ${models.length} AI models from highest to lowest weighted mean of ADEV Bench, TB Science, SWE Atlas, and Trivia Bench (Trivia at one third weight) on a 0 to 100 zero-baseline scale, highlighting two AWS GovCloud models and three on-prem open-weight non-Chinese models.`
   ));
 
   const defs = svgEl("defs");
@@ -267,7 +271,7 @@ function renderBarChart() {
     fill: "var(--text-muted)",
     "font-size": 12,
     "font-weight": 600,
-  }, "Composite Benchmark Score (Equal-Weight Mean, 0–100)"));
+  }, "Composite Benchmark Score (Weighted Mean, 0–100)"));
 
   svg.appendChild(gridGroup);
 
@@ -333,7 +337,7 @@ function renderBarChart() {
       x: 64,
       y: y + rowH / 2 + 4.5,
       fill: "var(--text)",
-      "font-size": 13.2,
+      "font-size": 12.8,
       "font-weight": isGov || isOpen || m.rank <= 3 ? 650 : 500,
     }, m.name));
 
@@ -422,11 +426,98 @@ function rectsOverlap(a, b, pad = 3) {
   );
 }
 
-function renderScatterChart() {
-  const container = document.getElementById("scatter-chart-stage");
-  const models = state.data.models;
-  const frontierSet = new Set(state.data.frontier);
-  const isLog = state.scale === "log";
+function formatUsd(value) {
+  return value < 1 ? `$${value.toFixed(2)}` : `$${value}`;
+}
+
+function formatCalls(value) {
+  if (value >= 1000) {
+    const thousands = value / 1000;
+    return `${Number.isInteger(thousands) ? thousands : thousands.toFixed(1)}k`;
+  }
+  return String(value);
+}
+
+function formatCallsExact(calls) {
+  return calls === null || calls === undefined ? "Unlimited" : calls.toLocaleString("en-US");
+}
+
+function logTicks(candidates, min, max, formatter) {
+  return candidates
+    .filter((value) => value >= min && value <= max * 1.05)
+    .map((value) => ({ val: value, label: formatter(value) }));
+}
+
+function linearTicks(max, steps, formatter) {
+  const step = steps.find((candidate) => max / candidate <= 7) || steps[steps.length - 1];
+  const ticks = [];
+  for (let value = 0; value <= max; value += step) {
+    ticks.push({ val: value, label: formatter(value) });
+  }
+  return ticks;
+}
+
+// Charts 2 and 3 share this renderer. Chart 2 puts task cost on the x axis, chart 3 puts the
+// opencode-go calls per 5-hour window there instead; geometry, markers, tier rings, label
+// placement and hover linking are otherwise identical.
+const SCATTER_CHARTS = {
+  cost: {
+    stageId: "scatter-chart-stage",
+    svgTitle: "Composite Benchmark Score vs Task Cost Scatter Plot",
+    desc: (count) => `Scatter plot of composite 4-benchmark weighted score versus evaluation suite cost in USD across ${count} models, highlighting AWS GovCloud models with crimson-ringed squares, on-prem open-weight non-Chinese models with emerald-ringed diamonds, and the paid Pareto frontier.`,
+    labelName: (m) => m.name,
+    pointAria: (m) => `composite score ${m.composite.toFixed(1)}, task cost ${formatCost(m.cost)}`,
+    xValue: (m) => m.cost,
+    xFormatter: formatUsd,
+    logTickCandidates: [0.01, 0.03, 0.1, 0.3, 1, 3, 10, 30],
+    linearMax: (max) => Math.ceil(max),
+    linearSteps: [1, 2, 5, 10],
+    axisTitle: (isLog) => (isLog ? "Task Cost (USD, Logarithmic Scale)" : "Task Cost (USD, Linear Scale)"),
+    models: () => state.data.models,
+    frontierSlugs: () => state.data.frontier,
+    frontierLabel: "Paid Pareto frontier",
+    isLog: () => state.scale === "log",
+    showFrontier: () => state.showFrontier,
+    labelEveryPoint: false,
+  },
+  goCalls: {
+    stageId: "go-chart-stage",
+    svgTitle: "Composite Benchmark Score vs OpenCode Go Calls per 5-Hour Window Scatter Plot",
+    desc: (count) => `Scatter plot of composite 4-benchmark weighted score versus the published OpenCode Go calls per 5-hour window across ${count} OpenCode Go models, highlighting the AWS GovCloud model with a crimson-ringed square and the Go allowance frontier.`,
+    labelName: (m) => m.name.replace(" (OpenCode)", ""),
+    pointAria: (m) => `composite score ${m.composite.toFixed(1)}, ${formatCallsExact(m.go.calls)} OpenCode Go calls per 5-hour window`,
+    xValue: (m) => m.go.calls,
+    xFormatter: formatCalls,
+    logTickCandidates: [100, 500, 1000, 5000, 10000, 50000, 100000],
+    linearMax: (max) => Math.ceil(max / 1000) * 1000,
+    linearSteps: [1000, 2000, 5000, 10000, 20000],
+    axisTitle: (isLog) => (isLog
+      ? "OpenCode Go Calls per 5-Hour Window (Logarithmic Scale)"
+      : "OpenCode Go Calls per 5-Hour Window (Linear Scale)"),
+    models: () => state.data.models.filter((m) => m.go && typeof m.go.calls === "number"),
+    frontierSlugs: () => state.data.goFrontier,
+    frontierLabel: "Go allowance frontier",
+    isLog: () => state.scaleGo === "log",
+    showFrontier: () => state.showGoFrontier,
+    labelEveryPoint: true,
+  },
+};
+
+function renderScatter(chartKey) {
+  const cfg = SCATTER_CHARTS[chartKey];
+  const container = document.getElementById(cfg.stageId);
+  const models = cfg.models();
+  const frontierSlugs = cfg.frontierSlugs() || [];
+  const frontierSet = new Set(frontierSlugs);
+  const isLog = cfg.isLog();
+
+  if (!models.length) {
+    const empty = document.createElement("p");
+    empty.className = "chart-caption";
+    empty.textContent = "No models available for this plot.";
+    container.replaceChildren(empty);
+    return;
+  }
 
   const width = 1040;
   const height = 560;
@@ -437,42 +528,48 @@ function renderScatterChart() {
   const plotRight = width - margin.right;
   const plotH = plotBottom - plotTop;
 
-  const yMin = 18;
-  const yMax = 94;
+  // Domains come from the data, so a fresh benchmark drop cannot fall outside the frame.
+  const scores = models.map((m) => m.composite);
+  const yMin = Math.max(0, Math.floor(Math.min(...scores) / 10) * 10);
+  const yMax = Math.ceil(Math.max(...scores) / 10) * 10;
   const yScale = (score) => plotBottom - ((score - yMin) / (yMax - yMin)) * plotH;
 
-  // Every whitelisted model now reports a positive price, so the log axis runs the full
-  // plot width with a small inset on each side instead of reserving a $0 break band.
+  // Every plotted model reports a positive value on x, so the log axis runs the full plot
+  // width with a small inset on each side instead of reserving a zero break band.
+  const xValues = models.map(cfg.xValue).filter((value) => value > 0);
+  const minX = Math.min(...xValues);
+  const maxX = Math.max(...xValues);
   const logStart = plotLeft + 16;
   const logEnd = plotRight - 6;
-  const logMin = Math.log10(0.08);
-  const logMax = Math.log10(36);
-  const linMax = 28.5;
+  const logMin = Math.log10(minX / 1.35);
+  const logMax = Math.log10(maxX * 1.3);
+  const linMax = cfg.linearMax(maxX);
 
-  const xScale = (cost) => {
+  const xScale = (value) => {
     if (isLog) {
-      if (cost <= 0) return logStart;
-      const ratio = (Math.log10(cost) - logMin) / (logMax - logMin);
+      if (value <= 0) return logStart;
+      const ratio = (Math.log10(value) - logMin) / (logMax - logMin);
       return logStart + ratio * (logEnd - logStart);
     }
-    return plotLeft + (cost / linMax) * (plotRight - plotLeft);
+    return plotLeft + (value / linMax) * (plotRight - plotLeft);
   };
 
   const svg = svgEl("svg", {
     class: "chart-svg",
     viewBox: `0 0 ${width} ${height}`,
     role: "img",
-    "aria-labelledby": "scatter-svg-title scatter-svg-desc",
+    "aria-labelledby": `${cfg.stageId}-svg-title ${cfg.stageId}-svg-desc`,
   });
 
-  svg.appendChild(svgEl("title", { id: "scatter-svg-title" }, "Composite Benchmark Score vs Task Cost Scatter Plot"));
-  svg.appendChild(svgEl("desc", { id: "scatter-svg-desc" },
-    "Scatter plot of composite 3-benchmark score versus evaluation suite cost in USD across 27 models, highlighting AWS GovCloud models with crimson-ringed squares, on-prem open-weight non-Chinese models with emerald-ringed diamonds, and the paid Pareto frontier."
-  ));
+  svg.appendChild(svgEl("title", { id: `${cfg.stageId}-svg-title` }, cfg.svgTitle));
+  svg.appendChild(svgEl("desc", { id: `${cfg.stageId}-svg-desc` }, cfg.desc(models.length)));
 
   const gridG = svgEl("g", { "aria-hidden": "true" });
 
-  const yTicks = [20, 30, 40, 50, 60, 70, 80, 90];
+  const yTicks = [];
+  for (let tick = yMin; tick <= yMax; tick += 10) {
+    yTicks.push(tick);
+  }
   for (const yt of yTicks) {
     const py = yScale(yt);
     gridG.appendChild(svgEl("line", {
@@ -489,22 +586,8 @@ function renderScatterChart() {
   }
 
   const xTicks = isLog
-    ? [
-        { val: 0.1, label: "$0.10" },
-        { val: 0.3, label: "$0.30" },
-        { val: 1, label: "$1" },
-        { val: 3, label: "$3" },
-        { val: 10, label: "$10" },
-        { val: 30, label: "$30" },
-      ]
-    : [
-        { val: 0, label: "$0" },
-        { val: 5, label: "$5" },
-        { val: 10, label: "$10" },
-        { val: 15, label: "$15" },
-        { val: 20, label: "$20" },
-        { val: 25, label: "$25" },
-      ];
+    ? logTicks(cfg.logTickCandidates, minX, maxX, cfg.xFormatter)
+    : linearTicks(linMax, cfg.linearSteps, cfg.xFormatter);
 
   for (const xt of xTicks) {
     const px = xScale(xt.val);
@@ -538,7 +621,7 @@ function renderScatterChart() {
     fill: "var(--text-muted)",
     "font-size": 12.5,
     "font-weight": 600,
-  }, isLog ? "Task Cost (USD, Logarithmic Scale)" : "Task Cost (USD, Linear Scale)"));
+  }, cfg.axisTitle(isLog)));
 
   gridG.appendChild(svgEl("text", {
     x: 20,
@@ -548,58 +631,84 @@ function renderScatterChart() {
     fill: "var(--text-muted)",
     "font-size": 12.5,
     "font-weight": 600,
-  }, "Composite Benchmark Score (3-Bench Mean)"));
+  }, "Composite Benchmark Score (Weighted 4-Bench Mean)"));
 
   const bestGov = models.filter((m) => m.tier === "govcloud").sort((a, b) => b.composite - a.composite)[0];
   const bestOpen = models.filter((m) => m.tier === "onprem_open").sort((a, b) => b.composite - a.composite)[0];
 
-  if (bestGov) {
-    const gy = yScale(bestGov.composite);
-    gridG.appendChild(svgEl("line", {
-      x1: plotLeft, y1: gy, x2: plotRight, y2: gy,
-      stroke: "var(--tier-govcloud)",
-      "stroke-opacity": 0.34,
-      "stroke-width": 1.2,
-      "stroke-dasharray": "5 5",
-    }));
-    gridG.appendChild(svgEl("text", {
-      x: plotRight - 4,
-      y: gy - 6,
-      "text-anchor": "end",
-      fill: "var(--tier-govcloud)",
-      "font-size": 10.8,
-      "font-weight": 650,
-    }, `Best AWS GovCloud: ${bestGov.composite.toFixed(1)}`));
-  }
+  // Right-edge callouts for the Honeywell tiers. Two tiers can land within a point of each
+  // other (GovCloud 49.1 against on-prem 49.6 in this drop), which stacks their labels, so a
+  // label is pushed down whenever it would sit on the one above it.
+  const thresholds = [
+    bestGov && {
+      value: bestGov.composite,
+      text: `Best AWS GovCloud: ${bestGov.composite.toFixed(1)}`,
+      color: "var(--tier-govcloud)",
+      opacity: 0.34,
+    },
+    bestOpen && {
+      value: bestOpen.composite,
+      text: `Best On-Prem Open: ${bestOpen.composite.toFixed(1)}`,
+      color: "var(--tier-onprem)",
+      opacity: 0.38,
+    },
+  ].filter(Boolean).sort((a, b) => b.value - a.value);
 
-  if (bestOpen) {
-    const oy = yScale(bestOpen.composite);
+  const thresholdBoxes = [];
+  let lastLabelY = -Infinity;
+
+  for (const item of thresholds) {
+    const lineY = yScale(item.value);
+    const labelY = Math.max(lineY - 6, lastLabelY + 15);
+    const labelW = estimateLabelWidth(item.text, false);
+    lastLabelY = labelY;
+
     gridG.appendChild(svgEl("line", {
-      x1: plotLeft, y1: oy, x2: plotRight, y2: oy,
-      stroke: "var(--tier-onprem)",
-      "stroke-opacity": 0.38,
+      x1: plotLeft, y1: lineY, x2: plotRight, y2: lineY,
+      stroke: item.color,
+      "stroke-opacity": item.opacity,
       "stroke-width": 1.2,
       "stroke-dasharray": "5 5",
     }));
     gridG.appendChild(svgEl("text", {
       x: plotRight - 4,
-      y: oy - 6,
+      y: labelY,
       "text-anchor": "end",
-      fill: "var(--tier-onprem)",
+      fill: item.color,
       "font-size": 10.8,
       "font-weight": 650,
-    }, `Best On-Prem Open: ${bestOpen.composite.toFixed(1)}`));
+    }, item.text));
+
+    thresholdBoxes.push({ x: plotRight - 4 - labelW, y: labelY - 11, w: labelW, h: 14 });
   }
 
   svg.appendChild(gridG);
 
-  if (state.showFrontier) {
-    const frontierModels = state.data.frontier
+  const coords = models.map((m) => ({
+    model: m,
+    x: xScale(cfg.xValue(m)),
+    y: yScale(m.composite),
+    r: m.tier === "standard" ? 7.5 : 14.5,
+  }));
+
+  // Reserve marker discs and the threshold callouts before placing any text.
+  const occupied = coords.map((c) => ({
+    x: c.x - c.r,
+    y: c.y - c.r,
+    w: c.r * 2,
+    h: c.r * 2,
+  }));
+  occupied.push(...thresholdBoxes);
+
+  if (cfg.showFrontier()) {
+    const frontierModels = frontierSlugs
       .map((slug) => models.find((m) => m.slug === slug))
       .filter(Boolean);
 
     if (frontierModels.length > 1) {
-      const pts = frontierModels.map((m) => `${xScale(m.cost).toFixed(1)},${yScale(m.composite).toFixed(1)}`).join(" ");
+      const pts = frontierModels
+        .map((m) => `${xScale(cfg.xValue(m)).toFixed(1)},${yScale(m.composite).toFixed(1)}`)
+        .join(" ");
       const fg = svgEl("g", { "aria-hidden": "true" });
       fg.appendChild(svgEl("polyline", {
         points: pts,
@@ -611,57 +720,80 @@ function renderScatterChart() {
         "stroke-linejoin": "round",
       }));
 
+      // The caption sits beside the last frontier segment unless something already owns that
+      // spot, in which case it steps down or across before falling back to the default.
       const last = frontierModels[frontierModels.length - 1];
       const prev = frontierModels[frontierModels.length - 2];
-      const midX = (xScale(prev.cost) + xScale(last.cost)) / 2;
+      const midX = (xScale(cfg.xValue(prev)) + xScale(cfg.xValue(last))) / 2;
       const midY = (yScale(prev.composite) + yScale(last.composite)) / 2;
+      const labelW = estimateLabelWidth(cfg.frontierLabel, false);
+      const spots = [
+        { dx: -8, dy: -12, anchor: "end" },
+        { dx: -8, dy: 22, anchor: "end" },
+        { dx: -8, dy: -36, anchor: "end" },
+        { dx: 10, dy: 22, anchor: "start" },
+        { dx: 10, dy: -34, anchor: "start" },
+      ];
+
+      let spot = null;
+      for (const candidate of spots) {
+        const tx = midX + candidate.dx;
+        const ty = midY + candidate.dy;
+        const box = { x: candidate.anchor === "end" ? tx - labelW : tx, y: ty - 11, w: labelW, h: 14 };
+        if (box.x < plotLeft + 2 || box.x + box.w > plotRight - 2 || box.y < plotTop + 2 || box.y + box.h > plotBottom - 2) {
+          continue;
+        }
+        if (occupied.some((occ) => rectsOverlap(box, occ, 3))) {
+          continue;
+        }
+        spot = { tx, ty, anchor: candidate.anchor, box };
+        break;
+      }
+
+      if (!spot) {
+        spot = {
+          tx: midX - 8,
+          ty: midY - 12,
+          anchor: "end",
+          box: { x: midX - 8 - labelW, y: midY - 23, w: labelW, h: 14 },
+        };
+      }
+      occupied.push(spot.box);
+
       fg.appendChild(svgEl("text", {
-        x: midX - 8,
-        y: midY - 12,
-        "text-anchor": "end",
+        x: spot.tx,
+        y: spot.ty,
+        "text-anchor": spot.anchor,
         fill: "var(--text-muted)",
         "font-size": 11,
         "font-weight": 600,
         "font-style": "italic",
-      }, "Paid Pareto frontier"));
+      }, cfg.frontierLabel));
       svg.appendChild(fg);
     }
   }
 
-  const coords = models.map((m) => ({
-    model: m,
-    x: xScale(m.cost),
-    y: yScale(m.composite),
-    r: m.tier === "standard" ? 7.5 : 14.5,
-  }));
-
-  // Reserve marker discs and right-side threshold labels before placing model labels.
-  const occupied = coords.map((c) => ({
-    x: c.x - c.r,
-    y: c.y - c.r,
-    w: c.r * 2,
-    h: c.r * 2,
-  }));
-  if (bestGov) {
-    occupied.push({ x: plotRight - 165, y: yScale(bestGov.composite) - 18, w: 165, h: 16 });
-  }
-  if (bestOpen) {
-    occupied.push({ x: plotRight - 165, y: yScale(bestOpen.composite) - 18, w: 165, h: 16 });
-  }
-
-  const labelOrder = [...coords].sort((a, b) => {
-    const prio = (m) => {
-      if (m.tier === "govcloud") return 0;
-      if (m.tier === "onprem_open") return 1;
-      if (frontierSet.has(m.slug)) return 2;
-      if (m.rank <= 6) return 3;
-      return 4;
-    };
-    const pa = prio(a.model);
-    const pb = prio(b.model);
-    if (pa !== pb) return pa - pb;
-    return a.model.rank - b.model.rank;
-  });
+  // 60+ points cannot each carry a label without turning into soup, so chart 2 labels the
+  // top of the ranking, the compliance highlights and the frontier. The Go chart holds a
+  // dozen points, so every one of them gets a label.
+  const LABELED_RANK_LIMIT = 10;
+  const labelOrder = coords
+    .filter((c) => cfg.labelEveryPoint
+      || c.model.rank <= LABELED_RANK_LIMIT
+      || c.model.tier !== "standard"
+      || frontierSet.has(c.model.slug))
+    .sort((a, b) => {
+      const prio = (m) => {
+        if (m.tier === "govcloud") return 0;
+        if (m.tier === "onprem_open") return 1;
+        if (frontierSet.has(m.slug)) return 2;
+        return 3;
+      };
+      const pa = prio(a.model);
+      const pb = prio(b.model);
+      if (pa !== pb) return pa - pb;
+      return a.model.rank - b.model.rank;
+    });
 
   const offsets = [
     { dx: 14, dy: -10, anchor: "start" },
@@ -693,6 +825,12 @@ function renderScatterChart() {
     { dx: 110, dy: 12, anchor: "start" },
     { dx: 110, dy: -28, anchor: "start" },
     { dx: 110, dy: 48, anchor: "start" },
+    { dx: 0, dy: -46, anchor: "middle" },
+    { dx: 0, dy: 48, anchor: "middle" },
+    { dx: -46, dy: -32, anchor: "end" },
+    { dx: 46, dy: 34, anchor: "start" },
+    { dx: 90, dy: -8, anchor: "start" },
+    { dx: -90, dy: 10, anchor: "end" },
   ];
 
   const placedLabels = new Map();
@@ -700,7 +838,7 @@ function renderScatterChart() {
   for (const item of labelOrder) {
     const m = item.model;
     const isSpecial = m.tier !== "standard";
-    const text = isSpecial ? `${m.name} · ${TIER_INFO[m.tier].scatterTag}` : m.name;
+    const text = isSpecial ? `${cfg.labelName(m)} · ${TIER_INFO[m.tier].scatterTag}` : cfg.labelName(m);
     const boxW = estimateLabelWidth(text, isSpecial);
     const boxH = isSpecial ? 21 : 15;
     const extraPad = isSpecial ? 7 : 1;
@@ -736,15 +874,16 @@ function renderScatterChart() {
       }
     }
 
-    if (!chosen && isSpecial) {
-      // Search progressively further right and vertically so Honeywell callouts never overlap.
-      for (const shiftX of [130, 175, 220, 265]) {
-        for (const shiftY of [0, -24, 24, -48, 48, -72, 72]) {
+    if (!chosen && (isSpecial || cfg.labelEveryPoint)) {
+      // Last resort with a leader line: walk further right and vertically. Honeywell callouts
+      // need this, and so does a crowded Go cluster where every point wants its name.
+      for (const shiftX of [130, 175, 220, 265, 310]) {
+        for (const shiftY of [0, -24, 24, -48, 48, -72, 72, -96]) {
           const tx = Math.min(plotRight - boxW - 4, Math.max(plotLeft + 4, item.x + shiftX));
           const ty = Math.min(plotBottom - 8, Math.max(plotTop + 18, item.y + shiftY));
           const candidate = { x: tx, y: ty - boxH * 0.72, w: boxW, h: boxH };
           if (!occupied.some((occ) => rectsOverlap(candidate, occ, 3))) {
-            chosen = { text, tx, ty, anchor: "start", box: candidate, dist: Math.hypot(shiftX, shiftY), isSpecial: true };
+            chosen = { text, tx, ty, anchor: "start", box: candidate, dist: Math.hypot(shiftX, shiftY), isSpecial };
             break;
           }
         }
@@ -780,7 +919,7 @@ function renderScatterChart() {
       "data-slug": m.slug,
       tabindex: "0",
       role: "button",
-      "aria-label": `${m.name} (${m.lab}), composite score ${m.composite.toFixed(1)}, task cost ${formatCost(m.cost)}${m.tier !== "standard" ? ", " + TIER_INFO[m.tier].tableText : ""}`,
+      "aria-label": `${m.name} (${m.lab}), ${cfg.pointAria(m)}${m.tier !== "standard" ? ", " + TIER_INFO[m.tier].tableText : ""}`,
     });
 
     g.appendChild(svgEl("circle", {
@@ -924,9 +1063,11 @@ function renderDataTable() {
       { tag: "td", text: TIER_INFO[m.tier].tableText, label: "Honeywell Status" },
       { tag: "td", text: m.adev.toFixed(1), cls: "num", label: "ADEV" },
       { tag: "td", text: m.tbs.toFixed(1), cls: "num", label: "TB Science" },
+      { tag: "td", text: m.swe.toFixed(1), cls: "num", label: "SWE Atlas" },
       { tag: "td", text: m.trivia.toFixed(1), cls: "num", label: "Trivia" },
       { tag: "td", text: m.composite.toFixed(2), cls: "num", label: "Composite" },
       { tag: "td", text: formatCost(m.cost), cls: "num", label: "Task Cost" },
+      { tag: "td", text: m.go ? formatCallsExact(m.go.calls) : "n/a", cls: "num", label: "Go Calls / 5h" },
     ];
 
     for (const c of cells) {
@@ -994,7 +1135,8 @@ function updateFilterButtons() {
 
 function renderCharts() {
   renderBarChart();
-  renderScatterChart();
+  renderScatter("cost");
+  renderScatter("goCalls");
 }
 
 const tooltipEl = document.getElementById("chart-tooltip");
@@ -1028,6 +1170,9 @@ function showTooltip(model, anchorEvent) {
   const tierBlock = model.tier !== "standard"
     ? `<div class="tt-tier ${model.tier}">${TIER_INFO[model.tier].tooltipText}</div>`
     : "";
+  const goBlock = model.go
+    ? `<div class="tt-metric"><span class="tt-metric-label">Go Calls / 5h</span><span class="tt-metric-val">${formatCallsExact(model.go.calls)}</span></div>`
+    : "";
 
   tooltipContent.innerHTML = `
     <div class="tt-head">
@@ -1041,8 +1186,10 @@ function showTooltip(model, anchorEvent) {
     <div class="tt-grid">
       <div class="tt-metric"><span class="tt-metric-label">Composite</span><span class="tt-metric-val">${model.composite.toFixed(2)}</span></div>
       <div class="tt-metric"><span class="tt-metric-label">Task Cost</span><span class="tt-metric-val">${formatCost(model.cost)}</span></div>
+      ${goBlock}
       <div class="tt-metric"><span class="tt-metric-label">ADEV Bench</span><span class="tt-metric-val">${model.adev.toFixed(1)}</span></div>
       <div class="tt-metric"><span class="tt-metric-label">TB Science</span><span class="tt-metric-val">${model.tbs.toFixed(1)}</span></div>
+      <div class="tt-metric"><span class="tt-metric-label">SWE Atlas</span><span class="tt-metric-val">${model.swe.toFixed(1)}</span></div>
       <div class="tt-metric"><span class="tt-metric-label">Trivia Bench</span><span class="tt-metric-val">${model.trivia.toFixed(1)}</span></div>
       <div class="tt-metric"><span class="tt-metric-label">Eval Date</span><span class="tt-metric-val">${model.date}</span></div>
     </div>
@@ -1172,7 +1319,7 @@ function initControls() {
       document.querySelectorAll(".seg-btn[data-scale]").forEach((b) => {
         b.setAttribute("aria-pressed", String(b.dataset.scale === state.scale));
       });
-      renderScatterChart();
+      renderScatter("cost");
     });
   });
 
@@ -1180,8 +1327,27 @@ function initControls() {
   frontierBtn.addEventListener("click", () => {
     state.showFrontier = !state.showFrontier;
     frontierBtn.setAttribute("aria-pressed", String(state.showFrontier));
-    renderScatterChart();
+    renderScatter("cost");
   });
+
+  document.querySelectorAll(".seg-btn[data-go-scale]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      state.scaleGo = btn.dataset.goScale;
+      document.querySelectorAll(".seg-btn[data-go-scale]").forEach((b) => {
+        b.setAttribute("aria-pressed", String(b.dataset.goScale === state.scaleGo));
+      });
+      renderScatter("goCalls");
+    });
+  });
+
+  const goFrontierBtn = document.getElementById("go-frontier-toggle");
+  if (goFrontierBtn) {
+    goFrontierBtn.addEventListener("click", () => {
+      state.showGoFrontier = !state.showGoFrontier;
+      goFrontierBtn.setAttribute("aria-pressed", String(state.showGoFrontier));
+      renderScatter("goCalls");
+    });
+  }
 
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape") {
@@ -1189,6 +1355,78 @@ function initControls() {
       hideTooltip();
     }
   });
+}
+
+function renderMetaText() {
+  const models = state.data.models;
+  const setText = (id, text) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = text;
+  };
+
+  setText("model-count", String(models.length));
+  setText("all-model-count", String(models.length));
+  setText("table-model-count", String(models.length));
+
+  // models arrive sorted by composite, so the first match in a tier is that tier's best.
+  const bestGov = models.find((m) => m.tier === "govcloud");
+  if (bestGov) setText("best-gov", `${bestGov.name} (${bestGov.composite.toFixed(1)})`);
+  const bestOpen = models.find((m) => m.tier === "onprem_open");
+  if (bestOpen) setText("best-open", `${bestOpen.name} (${bestOpen.composite.toFixed(1)})`);
+
+  const costs = models.map((m) => m.cost).filter((c) => c > 0);
+  if (costs.length) {
+    setText("cost-range", `${formatCost(Math.min(...costs))} to ${formatCost(Math.max(...costs))}`);
+  }
+
+  const goModels = models.filter((m) => m.go && typeof m.go.calls === "number");
+  setText("go-model-count", String(goModels.length));
+  const unmetered = models.filter((m) => m.go && m.go.calls === null).map((m) => m.name);
+  setText("go-unmetered", unmetered.join(" and "));
+}
+
+// Older serve.py instances still running in memory serve the updated web/ files from disk
+// while returning the pre-Go /api/benchmarks.json payload. Hydrate Go allowances and the Go
+// frontier from /opencode_go.json when those fields are absent.
+async function hydrateGoData(data) {
+  if (Array.isArray(data.goFrontier) && data.models.some((m) => Object.hasOwn(m, "go"))) {
+    return;
+  }
+  const res = await fetch("/opencode_go.json");
+  if (!res.ok) {
+    data.goFrontier = [];
+    return;
+  }
+  const goData = await res.json();
+  const callsMap = goData.calls || {};
+  const slugMap = goData.slugMap || {};
+
+  for (const m of data.models) {
+    const goSlug = slugMap[m.slug];
+    m.go = goSlug ? { slug: goSlug, calls: callsMap[goSlug] ?? null } : null;
+  }
+
+  const metered = data.models
+    .filter((m) => m.go && typeof m.go.calls === "number" && m.go.calls > 0)
+    .sort((a, b) => (b.go.calls - a.go.calls) || (b.composite - a.composite));
+
+  const goFrontier = [];
+  let bestScore = -1;
+  for (const m of metered) {
+    if (m.composite > bestScore) {
+      goFrontier.push(m.slug);
+      bestScore = m.composite;
+    }
+  }
+  goFrontier.reverse();
+  data.goFrontier = goFrontier;
+  data.meta = data.meta || {};
+  data.meta.go = {
+    modelCount: metered.length,
+    unlimited: data.models.filter((m) => m.go && m.go.calls === null).map((m) => m.name),
+    unit: goData.unit || "calls per 5-hour window",
+    source: goData.source || "opencode-go.md",
+  };
 }
 
 async function main() {
@@ -1200,12 +1438,14 @@ async function main() {
     throw new Error(`Failed to load benchmark data (${res.status})`);
   }
   state.data = await res.json();
+  await hydrateGoData(state.data);
 
   const [startDate, endDate] = state.data.meta.dateRange || [];
   if (startDate && endDate) {
     document.getElementById("suite-version").textContent = `${state.data.meta.version} · ${startDate} to ${endDate}`;
   }
 
+  renderMetaText();
   renderLabLegend();
   renderCharts();
   renderDataTable();

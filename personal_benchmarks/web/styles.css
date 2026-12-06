@@ -46,6 +46,10 @@
   --lab-deepseek-dark: #38bdf8;
   --lab-qwen-light: #7c3aed;
   --lab-qwen-dark: #a78bfa;
+  --lab-moonshot-light: #a16207;
+  --lab-moonshot-dark: #facc15;
+  --lab-zai-light: #be185d;
+  --lab-zai-dark: #f472b6;
   --lab-other-light: #64748b;
   --lab-other-dark: #94a3b8;
 
@@ -78,6 +82,8 @@
   --lab-xai: var(--lab-xai-light);
   --lab-deepseek: var(--lab-deepseek-light);
   --lab-qwen: var(--lab-qwen-light);
+  --lab-moonshot: var(--lab-moonshot-light);
+  --lab-zai: var(--lab-zai-light);
   --lab-other: var(--lab-other-light);
   --focus-ring: var(--focus-ring-light);
   --frontier: var(--frontier-light);
@@ -105,6 +111,8 @@
     --lab-xai: var(--lab-xai-dark);
     --lab-deepseek: var(--lab-deepseek-dark);
     --lab-qwen: var(--lab-qwen-dark);
+    --lab-moonshot: var(--lab-moonshot-dark);
+    --lab-zai: var(--lab-zai-dark);
     --lab-other: var(--lab-other-dark);
     --focus-ring: var(--focus-ring-dark);
     --frontier: var(--frontier-dark);
@@ -133,6 +141,8 @@
     --lab-xai: light-dark(var(--lab-xai-light), var(--lab-xai-dark));
     --lab-deepseek: light-dark(var(--lab-deepseek-light), var(--lab-deepseek-dark));
     --lab-qwen: light-dark(var(--lab-qwen-light), var(--lab-qwen-dark));
+    --lab-moonshot: light-dark(var(--lab-moonshot-light), var(--lab-moonshot-dark));
+    --lab-zai: light-dark(var(--lab-zai-light), var(--lab-zai-dark));
     --lab-other: light-dark(var(--lab-other-light), var(--lab-other-dark));
     --focus-ring: light-dark(var(--focus-ring-light), var(--focus-ring-dark));
     --frontier: light-dark(var(--frontier-light), var(--frontier-dark));
@@ -580,6 +590,9 @@ code {
 .chart-svg {
   display: block;
   inline-size: 100%;
+  /* The 42-row ranking needs the full 1040-unit canvas; below ~60rem the stage scrolls
+     horizontally instead of shrinking the labels past legibility. */
+  min-inline-size: 60rem;
   block-size: auto;
   overflow: visible;
   font-variant-numeric: tabular-nums;
