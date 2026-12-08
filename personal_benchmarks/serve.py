@@ -18,16 +18,17 @@ class ServerConfig:
 
 @dataclass
 class ScoreWeights:
-    # Composite = weighted mean of the four benchmarks. Trivia counts one third of the
-    # others, so the divisor is 3 + 1/3 = 3.3333.
-    adev: float = 1.0
-    tbs: float = 1.0
+    # Composite = weighted mean of the six benchmarks divided by the weight sum (4.0).
     swe_atlas: float = 1.0
-    trivia: float = 1.0 / 3.0
+    adev: float = 0.77
+    birth: float = 0.5
+    trivia: float = 0.2
+    tbs: float = 0.7
+    amaze: float = 0.83
 
     @property
     def total(self):
-        return self.adev + self.tbs + self.swe_atlas + self.trivia
+        return self.swe_atlas + self.adev + self.birth + self.trivia + self.tbs + self.amaze
 
 
 WEIGHTS = ScoreWeights()
@@ -46,35 +47,20 @@ MODEL_META = {
     "anthropic/claude-sonnet-5.5": ("Claude Sonnet 5.5", "Anthropic", "anthropic", "standard"),
     "amazon/ergo-1.0": ("Amazon Ergo 1.0", "Amazon", "other", "standard"),
     "tencent/hy4": ("Tencent HY4", "Tencent", "other", "standard"),
-    "deepseek/deepseek-v4.1-flash-1017": ("DeepSeek V4.1 Flash 1017", "DeepSeek", "deepseek", "standard"),
     "deepseek-v4.1-flash": ("DeepSeek V4.1 Flash", "DeepSeek", "deepseek", "standard"),
     "meta/muse-ember": ("Muse Ember", "Meta", "meta", "standard"),
-    "baidu/ernie-5.5-flash-preview": ("ERNIE 5.5 Flash", "Baidu", "other", "standard"),
-    "z-ai/glm-5.3": ("GLM-5.3", "Z.ai", "zai", "standard"),
-    "meta/muse-spark-1.3-contributor": ("Muse Spark 1.3", "Meta", "meta", "standard"),
     "google/gemini-3.8-flash": ("Gemini 3.8 Flash", "Google", "google", "standard"),
-    "google/gemini-3.7-flash": ("Gemini 3.7 Flash", "Google", "google", "standard"),
     "thinkingmachines/inkling-2-small:free": ("Inkling 2 Small", "Thinking Machines", "other", "onprem_open"),
     "openai/gpt-5.6-terra": ("GPT-5.6 Terra", "OpenAI", "openai", "govcloud"),
     "qwen3.8-flash": ("Qwen3.8 Flash", "Alibaba Qwen", "qwen", "standard"),
-    "meta/muse-spark-1.2-contributor": ("Muse Spark 1.2", "Meta", "meta", "standard"),
-    "mimo-v2.6-pro": ("MiMo V2.6 Pro", "Xiaomi", "other", "standard"),
-    "minimax-m3.1-flash": ("MiniMax M3.1 Flash", "MiniMax", "other", "standard"),
-    "xiaomi/mimo-v2.6-pro": ("MiMo V2.6 Pro (Xiaomi)", "Xiaomi", "other", "standard"),
-    "particle-ai/particle-1": ("Particle 1", "Particle AI", "other", "standard"),
+    "grok-4.7": ("Grok 4.7", "xAI", "xai", "standard"),
     "openai/gpt-6-luna": ("GPT-6 Luna", "OpenAI", "openai", "standard"),
-    "glm-5.3": ("GLM-5.3 (OpenCode)", "Z.ai", "zai", "standard"),
+    "glm-5.3": ("GLM-5.3", "Z.ai", "zai", "standard"),
     "openai/gpt-5.6-luna": ("GPT-5.6 Luna", "OpenAI", "openai", "govcloud"),
-    "nex-agi/nex-n2.6": ("Nex N2.6", "Nex-AGI", "other", "standard"),
-    "z-ai/glm-5.3-flash": ("GLM-5.3 Flash", "Z.ai", "zai", "standard"),
-    "glm-5.3-flash": ("GLM-5.3 Flash (OpenCode)", "Z.ai", "zai", "standard"),
-    "ricursiveai/ripple-65b-preview": ("Ripple 65B", "Ricursive AI", "other", "onprem_open"),
+    "glm-5.3-flash": ("GLM-5.3 Flash", "Z.ai", "zai", "standard"),
     "stepfun/step-5": ("Step-5", "StepFun", "other", "standard"),
     "qwen/qwen4-35b-a3b": ("Qwen4 35B A3B", "Alibaba Qwen", "qwen", "standard"),
-    "meta/muse-spark-open": ("Muse Spark Open", "Meta", "meta", "onprem_open"),
-    "hy4-flash": ("HY4 Flash", "Tencent", "other", "standard"),
     "claude-haiku-5-5": ("Claude Haiku 5.5", "Anthropic", "anthropic", "standard"),
-    "iceman-contributor-free": ("Iceman Contributor", "OpenCode Go", "other", "standard"),
     "beam-free": ("Beam Free", "OpenCode Go", "other", "standard"),
     "qwen/qwen3.8-27b": ("Qwen3.8 27B", "Alibaba Qwen", "qwen", "standard"),
     "inkling-2-mini": ("Inkling 2 Mini", "Thinking Machines", "other", "standard"),
@@ -88,6 +74,46 @@ def load_opencode_go_data(root_dir):
     path = root_dir / "web" / "opencode_go.json"
     with path.open(encoding="utf-8") as handle:
         return json.load(handle)
+
+
+# Benchmark rows name the same model in different styles from the Go catalog: "openai/gpt-6-luna"
+# against "gpt-6-luna", "tencent/hy4" against "hy4", "inkling-2-small:free" against a hypothetical
+# "inkling-2-small-free". Comparing normalized names is what lets a row served by Azure, Vertex or
+# an OpenRouter route claim the Go allowance of the model it serves. Matching stays exact (no
+# prefix rule) so hy4 and hy4-flash or gpt-6-luna and gpt-6-luna-decision never collide.
+def normalize_model_name(slug):
+    name = slug.rsplit("/", 1)[-1].strip().lower()
+    for suffix in (":free", "-free"):
+        if name.endswith(suffix):
+            name = name[: -len(suffix)]
+            break
+    return name.replace("_", "-")
+
+
+def build_go_lookup(go_data):
+    calls = go_data["calls"]
+    slug_map = go_data.get("slugMap", {})
+    # The alias map carries the documented renames ("beam-free" is now "beam-contributor" after
+    # the md's withdrawal note); the name rule covers everything else, whatever endpoint served it.
+    by_name = {normalize_model_name(name): name for name in calls}
+    unlimited_plot_value = go_data.get("unlimitedPlotValue", 75000)
+
+    def lookup(slug):
+        go_slug = slug_map.get(slug) or by_name.get(normalize_model_name(slug))
+        if go_slug is None or go_slug not in calls:
+            return None
+        published = calls[go_slug]
+        # opencode-go.md publishes "Unlimited" for three plans. They have no numeric figure, so
+        # the chart plots them at a fixed value above every metered row: visible on the axis
+        # without pretending the plan carries a published count.
+        unlimited = published is None
+        return {
+            "slug": go_slug,
+            "calls": unlimited_plot_value if unlimited else published,
+            "unlimited": unlimited,
+        }
+
+    return lookup
 
 
 LAB_BY_PREFIX = {
@@ -130,39 +156,63 @@ def lookup_meta(slug):
 
 def build_benchmark_payload(root_dir):
     adev = load_metric_csv(root_dir / "adev_bench.csv")
+    amaze = load_metric_csv(root_dir / "amaze_bench.csv")
+    birth = load_metric_csv(root_dir / "birth_bench.csv")
     tbs = load_metric_csv(root_dir / "tbs01_bench.csv")
     trivia = load_metric_csv(root_dir / "trivia_bench.csv")
     cost = load_metric_csv(root_dir / "cost_data.csv")
-    # swe_atlas_bench.csv carries blanks; swe_atlas_bench_est.csv fills every row. Use the
-    # measured score when the file has one and the estimate only where it is blank, and do
-    # not mark the substituted rows anywhere in the payload.
+    # swe_atlas_bench.csv carries blanks; swe_atlas_bench_est.csv supplies those cells. That file
+    # comes from a separate estimation project and is read-only input here: nothing in this
+    # directory computes SWE Atlas estimates. Use the measured score whenever the file has one and
+    # the supplied value only where it is blank, and do not mark the filled rows in the payload.
     swe_measured = load_metric_csv(root_dir / "swe_atlas_bench.csv")
-    swe_estimate = load_metric_csv(root_dir / "swe_atlas_bench_est.csv")
+    swe_filled = load_metric_csv(root_dir / "swe_atlas_bench_est.csv")
     go_data = load_opencode_go_data(root_dir)
-    go_calls = go_data["calls"]
-    go_slug_map = go_data["slugMap"]
+    lookup_go = build_go_lookup(go_data)
 
     models = []
     dates = []
     skipped = []
 
     for slug, adev_row in adev.items():
+        amaze_row = amaze.get(slug)
+        birth_row = birth.get(slug)
         tbs_row = tbs.get(slug)
         trivia_row = trivia.get(slug)
         cost_row = cost.get(slug)
         measured = swe_measured.get(slug, {}).get("value")
-        swe_value = measured if measured is not None else swe_estimate.get(slug, {}).get("value")
-        if tbs_row is None or trivia_row is None or cost_row is None or swe_value is None:
+        swe_value = measured if measured is not None else swe_filled.get(slug, {}).get("value")
+        if (
+            adev_row["value"] is None
+            or amaze_row is None
+            or birth_row is None
+            or tbs_row is None
+            or trivia_row is None
+            or cost_row is None
+            or swe_value is None
+        ):
             skipped.append(slug)
             continue
-        if tbs_row["value"] is None or trivia_row["value"] is None:
+        if (
+            amaze_row["value"] is None
+            or birth_row["value"] is None
+            or tbs_row["value"] is None
+            or trivia_row["value"] is None
+            or cost_row["value"] is None
+        ):
             skipped.append(slug)
             continue
 
         name, lab, lab_key, tier = lookup_meta(slug)
-        weighted_sum = WEIGHTS.adev * adev_row["value"] + WEIGHTS.tbs * tbs_row["value"] + WEIGHTS.swe_atlas * swe_value + WEIGHTS.trivia * trivia_row["value"]
+        weighted_sum = (
+            WEIGHTS.swe_atlas * swe_value
+            + WEIGHTS.adev * adev_row["value"]
+            + WEIGHTS.birth * birth_row["value"]
+            + WEIGHTS.trivia * trivia_row["value"]
+            + WEIGHTS.tbs * tbs_row["value"]
+            + WEIGHTS.amaze * amaze_row["value"]
+        )
         composite = weighted_sum / WEIGHTS.total
-        go_slug = go_slug_map.get(slug)
         dates.append(adev_row["date"])
         models.append(
             {
@@ -173,13 +223,15 @@ def build_benchmark_payload(root_dir):
                 "tier": tier,
                 "provider": adev_row["provider"],
                 "date": adev_row["date"],
-                "adev": round(adev_row["value"], 4),
-                "tbs": round(tbs_row["value"], 4),
                 "swe": round(swe_value, 4),
+                "adev": round(adev_row["value"], 4),
+                "birth": round(birth_row["value"], 4),
                 "trivia": round(trivia_row["value"], 4),
+                "tbs": round(tbs_row["value"], 4),
+                "amaze": round(amaze_row["value"], 4),
                 "composite": round(composite, 4),
                 "cost": round(cost_row["value"], 4),
-                "go": {"slug": go_slug, "calls": go_calls[go_slug]} if go_slug else None,
+                "go": lookup_go(slug),
             }
         )
 
@@ -200,14 +252,15 @@ def build_benchmark_payload(root_dir):
             best_score = item["composite"]
 
     # OpenCode Go frontier: models no other Go model beats on both axes, i.e. the upper-right
-    # staircase of score against calls per 5h. Unmetered rows have no place on that axis.
-    metered_go = sorted(
-        (m for m in models if m["go"] and m["go"]["calls"]),
+    # staircase of score against calls per 5h. Unlimited rows plot at the fixed convention value,
+    # so they take part like any other point.
+    go_plotted = sorted(
+        (m for m in models if m["go"]),
         key=lambda m: (-m["go"]["calls"], -m["composite"]),
     )
     go_frontier = []
     best_go_score = -1.0
-    for item in metered_go:
+    for item in go_plotted:
         if item["composite"] > best_go_score:
             go_frontier.append(item["slug"])
             best_go_score = item["composite"]
@@ -219,18 +272,28 @@ def build_benchmark_payload(root_dir):
             "version": "Dec 2026",
             "dateRange": [min(dates), max(dates)] if dates else [],
             "modelCount": len(models),
-            "benchmarks": ["ADEV Bench", "TB Science (TBS01)", "SWE Atlas", "Trivia Bench"],
+            "benchmarks": [
+                "SWE Atlas",
+                "ADEV Bench",
+                "Birth Bench",
+                "Trivia Bench",
+                "TB Science (TBS01)",
+                "Amaze Bench",
+            ],
             "weights": {
-                "adev": WEIGHTS.adev,
-                "tbs": WEIGHTS.tbs,
                 "swe": WEIGHTS.swe_atlas,
+                "adev": WEIGHTS.adev,
+                "birth": WEIGHTS.birth,
                 "trivia": WEIGHTS.trivia,
+                "tbs": WEIGHTS.tbs,
+                "amaze": WEIGHTS.amaze,
                 "divisor": round(WEIGHTS.total, 6),
             },
             "costUnit": "USD per suite run",
             "go": {
-                "modelCount": len(metered_go),
-                "unlimited": [m["name"] for m in models if m["go"] and not m["go"]["calls"]],
+                "modelCount": len(go_plotted),
+                "unlimited": [m["name"] for m in models if m["go"] and m["go"]["unlimited"]],
+                "unlimitedPlotValue": go_data.get("unlimitedPlotValue", 75000),
                 "unit": go_data.get("unit", "calls per 5-hour window"),
                 "source": go_data.get("source", "opencode-go.md"),
             },

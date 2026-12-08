@@ -213,9 +213,11 @@ function renderBarChart() {
     "aria-labelledby": "bar-svg-title bar-svg-desc",
   });
 
+  const govCount = models.filter((m) => m.tier === "govcloud").length;
+  const openCount = models.filter((m) => m.tier === "onprem_open").length;
   svg.appendChild(svgEl("title", { id: "bar-svg-title" }, "Composite Benchmark Score Horizontal Bar Chart"));
   svg.appendChild(svgEl("desc", { id: "bar-svg-desc" },
-    `Horizontal bar chart ranking ${models.length} AI models from highest to lowest weighted mean of ADEV Bench, TB Science, SWE Atlas, and Trivia Bench (Trivia at one third weight) on a 0 to 100 zero-baseline scale, highlighting two AWS GovCloud models and three on-prem open-weight non-Chinese models.`
+    `Horizontal bar chart ranking ${models.length} AI models from highest to lowest weighted mean of SWE Atlas (1.0), Amaze (0.83), ADEV (0.77), TB Science (0.7), Birth (0.5), and Trivia (0.2) divided by 4 on a 0 to 100 zero-baseline scale, highlighting ${govCount} AWS GovCloud and ${openCount} on-prem open-weight non-Chinese models.`
   ));
 
   const defs = svgEl("defs");
@@ -438,8 +440,20 @@ function formatCalls(value) {
   return String(value);
 }
 
-function formatCallsExact(calls) {
-  return calls === null || calls === undefined ? "Unlimited" : calls.toLocaleString("en-US");
+// opencode-go.md publishes three plans as Unlimited, so their rows carry no calls figure. The
+// chart plots those at a fixed value above every metered row; labels and tables still say
+// Unlimited so no published count is invented.
+function formatGoCalls(go) {
+  if (!go) return "n/a";
+  return go.unlimited ? "Unlimited" : go.calls.toLocaleString("en-US");
+}
+
+function describeGoCalls(go) {
+  if (!go) return "no OpenCode Go allowance";
+  if (go.unlimited) {
+    return `an Unlimited OpenCode Go allowance, plotted at ${go.calls.toLocaleString("en-US")} calls per 5-hour window`;
+  }
+  return `${go.calls.toLocaleString("en-US")} OpenCode Go calls per 5-hour window`;
 }
 
 function logTicks(candidates, min, max, formatter) {
@@ -464,7 +478,7 @@ const SCATTER_CHARTS = {
   cost: {
     stageId: "scatter-chart-stage",
     svgTitle: "Composite Benchmark Score vs Task Cost Scatter Plot",
-    desc: (count) => `Scatter plot of composite 4-benchmark weighted score versus evaluation suite cost in USD across ${count} models, highlighting AWS GovCloud models with crimson-ringed squares, on-prem open-weight non-Chinese models with emerald-ringed diamonds, and the paid Pareto frontier.`,
+    desc: (count) => `Scatter plot of composite 6-benchmark weighted score versus evaluation suite cost in USD across ${count} models, highlighting AWS GovCloud models with crimson-ringed squares, on-prem open-weight non-Chinese models with emerald-ringed diamonds, and the paid Pareto frontier.`,
     labelName: (m) => m.name,
     pointAria: (m) => `composite score ${m.composite.toFixed(1)}, task cost ${formatCost(m.cost)}`,
     xValue: (m) => m.cost,
@@ -483,12 +497,12 @@ const SCATTER_CHARTS = {
   goCalls: {
     stageId: "go-chart-stage",
     svgTitle: "Composite Benchmark Score vs OpenCode Go Calls per 5-Hour Window Scatter Plot",
-    desc: (count) => `Scatter plot of composite 4-benchmark weighted score versus the published OpenCode Go calls per 5-hour window across ${count} OpenCode Go models, highlighting the AWS GovCloud model with a crimson-ringed square and the Go allowance frontier.`,
+    desc: (count) => `Scatter plot of composite 6-benchmark weighted score versus the published OpenCode Go calls per 5-hour window across ${count} models that OpenCode Go serves, highlighting the AWS GovCloud model with a crimson-ringed square and the Go allowance frontier. Plans published as Unlimited plot at 75,000 calls.`,
     labelName: (m) => m.name.replace(" (OpenCode)", ""),
-    pointAria: (m) => `composite score ${m.composite.toFixed(1)}, ${formatCallsExact(m.go.calls)} OpenCode Go calls per 5-hour window`,
+    pointAria: (m) => `composite score ${m.composite.toFixed(1)}, ${describeGoCalls(m.go)}`,
     xValue: (m) => m.go.calls,
     xFormatter: formatCalls,
-    logTickCandidates: [100, 500, 1000, 5000, 10000, 50000, 100000],
+    logTickCandidates: [100, 500, 1000, 5000, 10000, 50000, 75000, 100000],
     linearMax: (max) => Math.ceil(max / 1000) * 1000,
     linearSteps: [1000, 2000, 5000, 10000, 20000],
     axisTitle: (isLog) => (isLog
@@ -631,7 +645,7 @@ function renderScatter(chartKey) {
     fill: "var(--text-muted)",
     "font-size": 12.5,
     "font-weight": 600,
-  }, "Composite Benchmark Score (Weighted 4-Bench Mean)"));
+  }, "Composite Benchmark Score (Weighted 6-Bench Mean)"));
 
   const bestGov = models.filter((m) => m.tier === "govcloud").sort((a, b) => b.composite - a.composite)[0];
   const bestOpen = models.filter((m) => m.tier === "onprem_open").sort((a, b) => b.composite - a.composite)[0];
@@ -1061,13 +1075,15 @@ function renderDataTable() {
       { tag: "th", text: m.name, scope: "row", label: "Model" },
       { tag: "td", text: m.lab, label: "Lab" },
       { tag: "td", text: TIER_INFO[m.tier].tableText, label: "Honeywell Status" },
+      { tag: "td", text: m.swe.toFixed(1), cls: "num", label: "SWE Atlas" },
+      { tag: "td", text: typeof m.amaze === "number" ? m.amaze.toFixed(1) : "n/a", cls: "num", label: "Amaze" },
       { tag: "td", text: m.adev.toFixed(1), cls: "num", label: "ADEV" },
       { tag: "td", text: m.tbs.toFixed(1), cls: "num", label: "TB Science" },
-      { tag: "td", text: m.swe.toFixed(1), cls: "num", label: "SWE Atlas" },
+      { tag: "td", text: typeof m.birth === "number" ? m.birth.toFixed(1) : "n/a", cls: "num", label: "Birth" },
       { tag: "td", text: m.trivia.toFixed(1), cls: "num", label: "Trivia" },
       { tag: "td", text: m.composite.toFixed(2), cls: "num", label: "Composite" },
       { tag: "td", text: formatCost(m.cost), cls: "num", label: "Task Cost" },
-      { tag: "td", text: m.go ? formatCallsExact(m.go.calls) : "n/a", cls: "num", label: "Go Calls / 5h" },
+      { tag: "td", text: m.go ? formatGoCalls(m.go) : "n/a", cls: "num", label: "Go Calls / 5h" },
     ];
 
     for (const c of cells) {
@@ -1171,7 +1187,7 @@ function showTooltip(model, anchorEvent) {
     ? `<div class="tt-tier ${model.tier}">${TIER_INFO[model.tier].tooltipText}</div>`
     : "";
   const goBlock = model.go
-    ? `<div class="tt-metric"><span class="tt-metric-label">Go Calls / 5h</span><span class="tt-metric-val">${formatCallsExact(model.go.calls)}</span></div>`
+    ? `<div class="tt-metric"><span class="tt-metric-label">Go Calls / 5h</span><span class="tt-metric-val">${formatGoCalls(model.go)}${model.go.unlimited ? ` (${model.go.calls.toLocaleString("en-US")} plotted)` : ""}</span></div>`
     : "";
 
   tooltipContent.innerHTML = `
@@ -1187,9 +1203,11 @@ function showTooltip(model, anchorEvent) {
       <div class="tt-metric"><span class="tt-metric-label">Composite</span><span class="tt-metric-val">${model.composite.toFixed(2)}</span></div>
       <div class="tt-metric"><span class="tt-metric-label">Task Cost</span><span class="tt-metric-val">${formatCost(model.cost)}</span></div>
       ${goBlock}
+      <div class="tt-metric"><span class="tt-metric-label">SWE Atlas</span><span class="tt-metric-val">${model.swe.toFixed(1)}</span></div>
+      <div class="tt-metric"><span class="tt-metric-label">Amaze Bench</span><span class="tt-metric-val">${typeof model.amaze === "number" ? model.amaze.toFixed(1) : "n/a"}</span></div>
       <div class="tt-metric"><span class="tt-metric-label">ADEV Bench</span><span class="tt-metric-val">${model.adev.toFixed(1)}</span></div>
       <div class="tt-metric"><span class="tt-metric-label">TB Science</span><span class="tt-metric-val">${model.tbs.toFixed(1)}</span></div>
-      <div class="tt-metric"><span class="tt-metric-label">SWE Atlas</span><span class="tt-metric-val">${model.swe.toFixed(1)}</span></div>
+      <div class="tt-metric"><span class="tt-metric-label">Birth Bench</span><span class="tt-metric-val">${typeof model.birth === "number" ? model.birth.toFixed(1) : "n/a"}</span></div>
       <div class="tt-metric"><span class="tt-metric-label">Trivia Bench</span><span class="tt-metric-val">${model.trivia.toFixed(1)}</span></div>
       <div class="tt-metric"><span class="tt-metric-label">Eval Date</span><span class="tt-metric-val">${model.date}</span></div>
     </div>
@@ -1379,15 +1397,29 @@ function renderMetaText() {
     setText("cost-range", `${formatCost(Math.min(...costs))} to ${formatCost(Math.max(...costs))}`);
   }
 
-  const goModels = models.filter((m) => m.go && typeof m.go.calls === "number");
+  const goModels = models.filter((m) => m.go);
   setText("go-model-count", String(goModels.length));
-  const unmetered = models.filter((m) => m.go && m.go.calls === null).map((m) => m.name);
-  setText("go-unmetered", unmetered.join(" and "));
+  const unlimited = goModels.filter((m) => m.go.unlimited).map((m) => m.name);
+  setText("go-unlimited", unlimited.length ? unlimited.join(" and ") : "none");
 }
 
 // Older serve.py instances still running in memory serve the updated web/ files from disk
 // while returning the pre-Go /api/benchmarks.json payload. Hydrate Go allowances and the Go
 // frontier from /opencode_go.json when those fields are absent.
+// Mirrors normalize_model_name in serve.py: a benchmark row names its model differently from the
+// Go catalog ("openai/gpt-6-luna" against "gpt-6-luna"), so rows served by Azure, Vertex or an
+// OpenRouter route still claim the Go allowance of the model they serve.
+function normalizeModelName(slug) {
+  let name = slug.split("/").pop().trim().toLowerCase();
+  for (const suffix of [":free", "-free"]) {
+    if (name.endsWith(suffix)) {
+      name = name.slice(0, -suffix.length);
+      break;
+    }
+  }
+  return name.replaceAll("_", "-");
+}
+
 async function hydrateGoData(data) {
   if (Array.isArray(data.goFrontier) && data.models.some((m) => Object.hasOwn(m, "go"))) {
     return;
@@ -1400,19 +1432,28 @@ async function hydrateGoData(data) {
   const goData = await res.json();
   const callsMap = goData.calls || {};
   const slugMap = goData.slugMap || {};
+  const unlimitedPlotValue = goData.unlimitedPlotValue ?? 75000;
+  const byName = new Map(Object.keys(callsMap).map((name) => [normalizeModelName(name), name]));
 
   for (const m of data.models) {
-    const goSlug = slugMap[m.slug];
-    m.go = goSlug ? { slug: goSlug, calls: callsMap[goSlug] ?? null } : null;
+    let goSlug = slugMap[m.slug];
+    if (!goSlug) goSlug = byName.get(normalizeModelName(m.slug));
+    if (!goSlug || !Object.hasOwn(callsMap, goSlug)) {
+      m.go = null;
+      continue;
+    }
+    const published = callsMap[goSlug];
+    const unlimited = published === null;
+    m.go = { slug: goSlug, calls: unlimited ? unlimitedPlotValue : published, unlimited };
   }
 
-  const metered = data.models
-    .filter((m) => m.go && typeof m.go.calls === "number" && m.go.calls > 0)
+  const goModels = data.models
+    .filter((m) => m.go)
     .sort((a, b) => (b.go.calls - a.go.calls) || (b.composite - a.composite));
 
   const goFrontier = [];
   let bestScore = -1;
-  for (const m of metered) {
+  for (const m of goModels) {
     if (m.composite > bestScore) {
       goFrontier.push(m.slug);
       bestScore = m.composite;
@@ -1422,8 +1463,9 @@ async function hydrateGoData(data) {
   data.goFrontier = goFrontier;
   data.meta = data.meta || {};
   data.meta.go = {
-    modelCount: metered.length,
-    unlimited: data.models.filter((m) => m.go && m.go.calls === null).map((m) => m.name),
+    modelCount: goModels.length,
+    unlimited: data.models.filter((m) => m.go && m.go.unlimited).map((m) => m.name),
+    unlimitedPlotValue,
     unit: goData.unit || "calls per 5-hour window",
     source: goData.source || "opencode-go.md",
   };

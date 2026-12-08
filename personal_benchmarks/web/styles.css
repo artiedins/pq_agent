@@ -590,7 +590,7 @@ code {
 .chart-svg {
   display: block;
   inline-size: 100%;
-  /* The 42-row ranking needs the full 1040-unit canvas; below ~60rem the stage scrolls
+  /* The 27-row ranking needs the full 1040-unit canvas; below ~60rem the stage scrolls
      horizontally instead of shrinking the labels past legibility. */
   min-inline-size: 60rem;
   block-size: auto;

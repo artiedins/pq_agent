@@ -29,79 +29,73 @@ from email.utils import parsedate_to_datetime
 from flowmark import reformat_file
 
 MODEL_REGISTRY = {
-    "or-astra62": {"provider": "openrouter", "model": "openai/gpt-6.2-astra", "endpoint": "azure"},
-    "or-neon": {"provider": "openrouter", "model": "google/gemini-4-neon", "endpoint": "google-ai-studio/flex"},
-    "or-sol62": {"provider": "openrouter", "model": "openai/gpt-6.2-sol", "endpoint": "azure"},
-    "or-opus55": {"provider": "openrouter", "model": "anthropic/claude-opus-5.5", "endpoint": "amazon-bedrock"},
-    "or-hydrogen": {"provider": "openrouter", "model": "google/gemini-4-hydrogen", "endpoint": "google-ai-studio/flex"},  # google-vertex/global
-    "or-ergo": {"provider": "openrouter", "model": "amazon/ergo-1.0", "endpoint": "amazon-bedrock/us"},
-    "or-ink2s": {"provider": "openrouter", "model": "thinkingmachines/inkling-2-small", "endpoint": "deepinfra/fp4"},
-    "or-qwen4-35b": {"provider": "openrouter", "model": "qwen/qwen4-35b-a3b", "endpoint": "alibaba"},
-    "go-qwen38f": {"provider": "opencode-go", "model": "qwen3.8-flash"},
-    "or-qwen38-27b": {"provider": "openrouter", "model": "qwen/qwen3.8-27b", "endpoint": "primeintellect/fp8"},
-    "local-ink2m": {"provider": "local", "model": "inkling-2-mini", "max_tokens": 32768, "rescue_max_tokens": 65536, "temperature": 1.0},
-    "go-dsv41f": {"provider": "opencode-go", "model": "deepseek-v4.1-flash"},
-    "go-glm53f": {"provider": "opencode-go", "model": "glm-5.3-flash"},
-    "go-glm53": {"provider": "opencode-go", "model": "glm-5.3"},
-    "go-hy4": {"provider": "opencode-go", "model": "hy4"},
-    "go-minimax4": {"provider": "opencode-go", "model": "minimax-m4"},
-    "or-opus55b": {"provider": "openrouter", "model": "anthropic/claude-opus-5.5", "endpoint": "amazon-bedrock"},
-    "or-opus55c": {"provider": "openrouter", "model": "anthropic/claude-opus-5.5", "endpoint": "amazon-bedrock"},
-    "or-opus55d": {"provider": "openrouter", "model": "anthropic/claude-opus-5.5", "endpoint": "amazon-bedrock"},
-    "or-opus55e": {"provider": "openrouter", "model": "anthropic/claude-opus-5.5", "endpoint": "amazon-bedrock"},
-    "or-argon": {"provider": "openrouter", "model": "google/gemini-4-argon", "endpoint": "google-vertex/global"},
-    "or-gem38f": {"provider": "openrouter", "model": "google/gemini-3.8-flash", "endpoint": "google-vertex/global/flex"},
-    "or-dsv41f": {"provider": "openrouter", "model": "deepseek/deepseek-v4.1-flash-1017", "endpoint": "morph/fp8"},
-    "or-spark12": {"provider": "openrouter", "model": "meta/muse-spark-1.2", "endpoint": "meta"},
-    "or-grok47": {"provider": "openrouter", "model": "x-ai/grok-4.7", "endpoint": "xai/zdr"},
-    "or-glm53": {"provider": "openrouter", "model": "z-ai/glm-5.3", "endpoint": "primeintellect"},
-    "or-luna6": {"provider": "openrouter", "model": "openai/gpt-6-luna", "endpoint": "openai/flex"},
-    "or-gem31p": {"provider": "openrouter", "model": "google/gemini-3.1-pro-preview", "endpoint": "google-vertex/global/flex"},
-    "or-terra61": {"provider": "openrouter", "model": "openai/gpt-6.1-terra", "endpoint": "openai/flex"},
-    "or-sonnet55": {"provider": "openrouter", "model": "anthropic/claude-sonnet-5.5", "endpoint": "amazon-bedrock"},
-    "or-fable52": {"provider": "openrouter", "model": "anthropic/claude-fable-5.2", "endpoint": "azure"},
-    "or-carbon": {"provider": "openrouter", "model": "google/gemini-4-carbon", "endpoint": "google-ai-studio/flex"},
-    #
-    "or-ernie55": {"provider": "openrouter", "model": "baidu/ernie-5.5-flash-preview:free", "endpoint": "baidu"},
-    "or-erniedt": {"provider": "openrouter", "model": "baidu/ernie-light-dt-1.0-intl", "endpoint": "baidu"},
-    "or-motif": {"provider": "openrouter", "model": "motif-technologies/motif-3", "endpoint": "kt"},
-    "or-nex26": {"provider": "openrouter", "model": "nex-agi/nex-n2.6", "endpoint": "nex-agi/fp8"},
-    "or-particle": {"provider": "openrouter", "model": "particle-ai/particle-1", "endpoint": "particle-ai/us"},
-    "or-ripple": {"provider": "openrouter", "model": "ricursiveai/ripple-65b-preview", "endpoint": "gmicloud/bf16"},
-    "or-ink2min": {"provider": "openrouter", "model": "thinkingmachines/inkling-2-mini", "endpoint": "primeintellect/fp4"},
-    #
-    "or-solar": {"provider": "openrouter", "model": "upstage/solar-pro-4-contributor", "endpoint": "upstage"},
-    "or-step5": {"provider": "openrouter", "model": "stepfun/step-5", "endpoint": "stepfun/fp8"},
-    "or-glm54": {"provider": "openrouter", "model": "z-ai/glm-5.4", "endpoint": "friendli/zdr"},
-    #
-    "or-flint": {"provider": "openrouter", "model": "recursive/flint-v1.1:free", "endpoint": "recursive/bf16"},
-    "or-nemosuper": {"provider": "openrouter", "model": "nvidia/nemotron-3.5-super-vl:free", "endpoint": "nvidia"},
-    "or-nemosuper2": {"provider": "openrouter", "model": "nvidia/nemotron-3.5-super-vl", "endpoint": "baseten/fp4"},
-    "or-minimax4": {"provider": "openrouter", "model": "minimax/minimax-m4", "endpoint": "minimax"},
-    "or-hy4": {"provider": "openrouter", "model": "tencent/hy4", "endpoint": "together"},
-    #
-    "or-ember": {"provider": "openrouter", "model": "meta/muse-ember", "endpoint": "google-vertex/global"},
-    #
-    #
-    "go-mimimax31f": {"provider": "opencode-go", "model": "minimax-m3.1-flash"},
-    "go-haiku55": {"provider": "opencode-go", "model": "claude-haiku-5-5"},
-    #
-    "go-dsv41f": {"provider": "opencode-go", "model": "deepseek-v4.1-flash"},
-    "go-glm53f": {"provider": "opencode-go", "model": "glm-5.3-flash"},
-    "go-glm53": {"provider": "opencode-go", "model": "glm-5.3"},
-    #
-    "go-hy4f": {"provider": "opencode-go", "model": "hy4-flash"},
-    "go-muse12": {"provider": "opencode-go", "model": "muse-spark-1.2-contributor"},
-    "go-muse13": {"provider": "opencode-go", "model": "muse-spark-1.3-contributor"},
-    "go-mimo26f": {"provider": "opencode-go", "model": "mimo-v2.6-flash"},
-    "go-mimo26p": {"provider": "opencode-go", "model": "mimo-v2.6-pro"},
-    "go-beam": {"provider": "opencode-go", "model": "beam-free"},
+
+    "go-beam": {"provider": "opencode-go", "model": "beam-contributor"},
     "go-iceman": {"provider": "opencode-go", "model": "iceman-contributor-free"},
-    #
-    "mo-dsv41f": {"provider": "morphllm", "model": "morph-dsv41flash-1017"},
-    #
-    "goog-neon": {"provider": "google", "model": "gemini-4-neon", "service_tier": "flex"},
+    "go-savant": {"provider": "opencode-go", "model": "subq-savant-1.4-free"},
+    "go-glm53": {"provider": "opencode-go", "model": "glm-5.3"},
+    "go-hy4f": {"provider": "opencode-go", "model": "hy4-flash"},
+    "go-dsv41f": {"provider": "opencode-go", "model": "deepseek-v4.1-flash"},
+    "go-mimo26f": {"provider": "opencode-go", "model": "mimo-v2.6-flash"},
+    "go-longcat": {"provider": "opencode-go", "model": "longcat-2.5"},
+    "go-glm53f": {"provider": "opencode-go", "model": "glm-5.3-flash"},
+    "go-qwen37p": {"provider": "opencode-go", "model": "qwen3.7-plus"},
+    "go-hy4": {"provider": "opencode-go", "model": "hy4"},
+    "go-kimi31": {"provider": "opencode-go", "model": "kimi-k3.1-pro"},
+    "go-qwen38f": {"provider": "opencode-go", "model": "qwen3.8-flash"},
+    "go-luna6": {"provider": "opencode-go", "model": "gpt-6-luna"},
+    "go-haiku55": {"provider": "opencode-go", "model": "claude-haiku-5-5"},
+    "go-mimo26p": {"provider": "opencode-go", "model": "mimo-v2.6-pro"},
+    "go-luna56": {"provider": "opencode-go", "model": "gpt-5.6-luna"},
+    "go-minimax4": {"provider": "opencode-go", "model": "minimax-m4"},
+    "go-qwen4m": {"provider": "opencode-go", "model": "qwen4-max"},
+    "go-step5": {"provider": "opencode-go", "model": "step-5"},
+    "go-glm54": {"provider": "opencode-go", "model": "glm-5.4"},
+    "go-grok47": {"provider": "opencode-go", "model": "grok-4.7"},
+
+
     "goog-carbon": {"provider": "google", "model": "gemini-4-carbon", "service_tier": "flex", "max_tokens": 32768},
+    "goog-neon": {"provider": "google", "model": "gemini-4-neon", "service_tier": "flex"},
+    "local-ink2m": {"provider": "local", "model": "inkling-2-mini", "max_tokens": 32768, "rescue_max_tokens": 65536, "temperature": 1.0},
+    "mo-dsv41f": {"provider": "morphllm", "model": "morph-dsv41flash-1017"},
+
+
+
+
+    "or-ergo": {"provider": "openrouter", "model": "amazon/ergo-1.0", "endpoint": "amazon-bedrock/us"},
+    "or-sonnet55": {"provider": "openrouter", "model": "anthropic/claude-sonnet-5.5", "endpoint": "amazon-bedrock"},
+    "or-gem38f": {"provider": "openrouter", "model": "google/gemini-3.8-flash", "endpoint": "google-vertex/global/flex"},
+    "or-hydrogen": {"provider": "openrouter", "model": "google/gemini-4-hydrogen", "endpoint": "google-ai-studio/flex"},  # google-vertex/global
+    "or-ember": {"provider": "openrouter", "model": "meta/muse-ember", "endpoint": "google-vertex/global"},
+    "or-terra56": {"provider": "openrouter", "model": "openai/gpt-5.6-terra", "endpoint": "azure"},
+    "or-terra61": {"provider": "openrouter", "model": "openai/gpt-6.1-terra", "endpoint": "azure"},
+    "or-sol62": {"provider": "openrouter", "model": "openai/gpt-6.2-sol", "endpoint": "azure"},
+    "or-qwen38-27b": {"provider": "openrouter", "model": "qwen/qwen3.8-27b", "endpoint": "primeintellect/fp8"},
+    "or-qwen4-35b": {"provider": "openrouter", "model": "qwen/qwen4-35b-a3b", "endpoint": "alibaba"},
+    "or-ink2min": {"provider": "openrouter", "model": "thinkingmachines/inkling-2-mini", "endpoint": "primeintellect/fp4"},
+    "or-ink2s": {"provider": "openrouter", "model": "thinkingmachines/inkling-2-small", "endpoint": "deepinfra/fp4"},
+
+
+
+
+    "or-argon": {"provider": "openrouter", "model": "google/gemini-4-argon", "endpoint": "google-vertex/global"},
+    "or-astra62": {"provider": "openrouter", "model": "openai/gpt-6.2-astra", "endpoint": "azure"},
+    "or-carbon": {"provider": "openrouter", "model": "google/gemini-4-carbon", "endpoint": "google-ai-studio/flex"},
+    "or-dsv41f": {"provider": "openrouter", "model": "deepseek/deepseek-v4.1-flash-1017", "endpoint": "morph/fp8"},
+    "or-fable52": {"provider": "openrouter", "model": "anthropic/claude-fable-5.2", "endpoint": "azure"},
+    "or-gem31p": {"provider": "openrouter", "model": "google/gemini-3.1-pro-preview", "endpoint": "google-vertex/global/flex"},
+    "or-glm53": {"provider": "openrouter", "model": "z-ai/glm-5.3", "endpoint": "primeintellect"},
+    "or-glm54": {"provider": "openrouter", "model": "z-ai/glm-5.4", "endpoint": "friendli/zdr"},
+    "or-grok47": {"provider": "openrouter", "model": "x-ai/grok-4.7", "endpoint": "xai/zdr"},
+    "or-hy4": {"provider": "openrouter", "model": "tencent/hy4", "endpoint": "together"},
+    "or-luna6": {"provider": "openrouter", "model": "openai/gpt-6-luna", "endpoint": "openai/flex"},
+    "or-minimax4": {"provider": "openrouter", "model": "minimax/minimax-m4", "endpoint": "minimax"},
+    "or-neon": {"provider": "openrouter", "model": "google/gemini-4-neon", "endpoint": "google-ai-studio/flex"},
+    "or-opus55": {"provider": "openrouter", "model": "anthropic/claude-opus-5.5", "endpoint": "amazon-bedrock"},
+    "or-solar": {"provider": "openrouter", "model": "upstage/solar-pro-4-contributor", "endpoint": "upstage"},
+    "or-spark12": {"provider": "openrouter", "model": "meta/muse-spark-1.2", "endpoint": "meta"},
+    "or-step5": {"provider": "openrouter", "model": "stepfun/step-5", "endpoint": "stepfun/fp8"},
+
 }
 
 
