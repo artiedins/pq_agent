@@ -55,10 +55,16 @@ MODEL_REGISTRY = {
     "go-step5": {"provider": "opencode-go", "model": "step-5"},
     "goog-carbon": {"provider": "google", "model": "gemini-4-carbon", "service_tier": "flex", "max_tokens": 32768},
     "goog-neon": {"provider": "google", "model": "gemini-4-neon", "service_tier": "flex"},
-    "local-ink2mini": {"provider": "local", "model": "inkling-2-mini", "max_tokens": 32768, "rescue_max_tokens": 65536, "temperature": 1.0},
-    "local-inkderisked": {"provider": "local", "model": "inkling-derisked", "max_tokens": 32768, "rescue_max_tokens": 65536, "temperature": 1.0},
-    "local-inkpi": {"provider": "local", "model": "inkling-pi", "max_tokens": 32768, "rescue_max_tokens": 65536, "temperature": 1.0},
-    "local-qwen38f": {"provider": "local", "model": "Qwen3.8-Flash-Next", "max_tokens": 32768, "rescue_max_tokens": 65536},
+    "local-glm53f": {"provider": "local", "model": "GLM-5.3-Flash"},
+    "local-ink2mini": {"provider": "local", "model": "inkling-2-mini"},
+    "local-inkderisked": {"provider": "local", "model": "inkling-derisked"},
+    "local-inkpi": {"provider": "local", "model": "inkling-pi"},
+    "local-qwen38f": {"provider": "local", "model": "Qwen3.8-Flash-Next"},
+    "local-qwen4": {"provider": "local", "model": "Qwen4-35B-A3B"},
+    "local-qwen4-t10-g10": {"provider": "local", "model": "Qwen4-35B-A3B"},
+    "local-qwen4-t06-g10": {"provider": "local", "model": "Qwen4-35B-A3B", "thinking_temperature": 0.6},
+    "local-qwen4-t10-g06": {"provider": "local", "model": "Qwen4-35B-A3B", "thinking_temperature": 1.0, "temperature": 0.6},
+    "local-qwen4-t06-g06": {"provider": "local", "model": "Qwen4-35B-A3B", "temperature": 0.6},
     "mo-dsv41f": {"provider": "morphllm", "model": "morph-dsv41flash-1017"},
     "or-argon": {"provider": "openrouter", "model": "google/gemini-4-argon", "endpoint": "google-vertex/global"},
     "or-astra62": {"provider": "openrouter", "model": "openai/gpt-6.2-astra", "endpoint": "azure"},
@@ -97,8 +103,25 @@ if MODEL_ID not in MODEL_REGISTRY:
     sys.exit("Error: unknown model '" + MODEL_ID + "'. " "Known models: " + ", ".join(sorted(MODEL_REGISTRY.keys())))
 
 
+# Per-provider defaults applied by _cfg() whenever a MODEL_REGISTRY entry omits
+# a key (an explicit None in the entry still overrides the default). Local
+# servers reserve max_tokens against context and read sampling/template defaults
+# (top_p, top_k, presence_penalty=0, preserve_thinking=True) from the checkpoint,
+# so local entries only need provider, model, and any non-default overrides.
+PROVIDER_DEFAULTS = {
+    "local": {
+        "max_tokens": 32768,
+        "rescue_max_tokens": 65536,
+        "temperature": 1.0,
+    },
+}
+
+
 def _cfg(key, default=None):
-    return MODEL_REGISTRY.get(MODEL_ID, {}).get(key, default)
+    entry = MODEL_REGISTRY.get(MODEL_ID, {})
+    if key in entry:
+        return entry[key]
+    return PROVIDER_DEFAULTS.get(entry.get("provider"), {}).get(key, default)
 
 
 _PROVIDER = _cfg("provider")
@@ -221,7 +244,23 @@ def configure_api():
         _API_HEADERS["x-opencode-session"] = SESSION_ID
 
 
-_MODEL_STRING = str(_cfg("model"))
+def _parse_float_env(name):
+    raw = os.environ.get(name)
+    if raw is None or not str(raw).strip():
+        return None
+    try:
+        val = float(raw)
+    except ValueError:
+        sys.exit("Error: " + name + " must be a float (got '" + str(raw) + "').")
+    if not math.isfinite(val) or val < 0:
+        sys.exit("Error: " + name + " must be a non-negative finite float (got '" + str(raw) + "').")
+    return val
+
+
+_MODEL_STRING = os.environ.get("PQ_LOCAL_MODEL") if (_PROVIDER == "local" and os.environ.get("PQ_LOCAL_MODEL")) else str(_cfg("model"))
+_THINK_TEMP_OVERRIDE = _parse_float_env("PQ_THINK_TEMP")
+_GEN_TEMP_OVERRIDE = _parse_float_env("PQ_GEN_TEMP")
+_EFFORT_OVERRIDE = (os.environ.get("PQ_REASONING_EFFORT") or "").strip() or None
 
 
 # PQ_PLAYWRIGHT selects the web backend:
@@ -1095,7 +1134,7 @@ def _budget_exhausted(completed):
     return "API retry budget exhausted after " + str(completed) + " " + noun + " (budget=" + str(API_RETRY_BUDGET_SECONDS) + "s)"
 
 
-def post_with_retry(payload, attempts=15, state=None):
+def post_with_retry(payload, attempts=15, state=None, record=True):
     if attempts < 1:
         raise ValueError("attempts must be positive")
     deadline = time.monotonic() + API_RETRY_BUDGET_SECONDS
@@ -1197,7 +1236,8 @@ def post_with_retry(payload, attempts=15, state=None):
             if attempt < attempts - 1:
                 continue
             raise RuntimeError("API response must be a JSON object")
-        record_usage(data, state)
+        if record:
+            record_usage(data, state)
         # 200 OK with an error body instead of choices: provider failures,
         # moderation, transient upstream errors. permanent errors (auth,
         # billing) arrive non-200 and raise above.
@@ -1275,15 +1315,166 @@ def extract_compaction_summary(raw_msg):
     return reasoning_text.strip() or None
 
 
+def _resolve_split_temps(payload):
+    think_temp = _THINK_TEMP_OVERRIDE if _THINK_TEMP_OVERRIDE is not None else _cfg("thinking_temperature")
+    gen_temp = _GEN_TEMP_OVERRIDE
+    if gen_temp is None:
+        gen_temp = payload.get("temperature")
+        if gen_temp is None:
+            gen_temp = _cfg("temperature")
+    if think_temp is None or gen_temp is None:
+        return None
+    if math.isclose(float(think_temp), float(gen_temp), abs_tol=1e-9):
+        return None
+    ctk = payload.get("chat_template_kwargs")
+    if payload.get("reasoning_effort") in ("off", "none") or (isinstance(ctk, dict) and ctk.get("enable_thinking") is False):
+        return None
+    return float(think_temp), float(gen_temp)
+
+
+def _strip_think_tags(text):
+    cleaned = text
+    if cleaned.startswith("<think>"):
+        cleaned = cleaned[len("<think>") :]
+    if cleaned.endswith("</think>"):
+        cleaned = cleaned[: -len("</think>")]
+    return cleaned
+
+
+def _merge_split_usage(p1_usage, p2_usage):
+    p1 = p1_usage if isinstance(p1_usage, dict) else {}
+    p2 = p2_usage if isinstance(p2_usage, dict) else {}
+    merged = copy.deepcopy(p1)
+    p1_prompt = p1.get("prompt_tokens")
+    p1_comp = p1.get("completion_tokens")
+    p2_comp = p2.get("completion_tokens")
+    if type(p1_comp) is int and type(p2_comp) is int:
+        merged["completion_tokens"] = p1_comp + p2_comp
+        if type(p1_prompt) is int:
+            merged["total_tokens"] = p1_prompt + p1_comp + p2_comp
+    elif type(p2_comp) is int:
+        merged["completion_tokens"] = p2_comp
+    comp_details = copy.deepcopy(p2.get("completion_tokens_details")) if isinstance(p2.get("completion_tokens_details"), dict) else {}
+    if type(p1_comp) is int and p1_comp >= 0:
+        comp_details["reasoning_tokens"] = p1_comp
+    if comp_details:
+        merged["completion_tokens_details"] = comp_details
+    return merged
+
+
+def post_chat_completion(payload, attempts=15, state=None):
+    # Two-phase split-temperature path for reasoning models (e.g. Qwen4) when
+    # thinking_temperature != generation temperature. Phase 1 stops at </think>
+    # using thinking_temperature; Phase 2 prefills the closed thinking block
+    # with continue_final_message=True (reusing the KV prefix cache) and decodes
+    # the visible answer / tool calls at the generation temperature.
+    split = _resolve_split_temps(payload)
+    if split is None:
+        return post_with_retry(payload, attempts=attempts, state=state).json()
+
+    think_temp, gen_temp = split
+    p1_payload = dict(payload)
+    p1_payload["temperature"] = think_temp
+    base_stop = payload.get("stop")
+    if isinstance(base_stop, str):
+        stops = [base_stop]
+    elif isinstance(base_stop, list):
+        stops = list(base_stop)
+    else:
+        stops = []
+    if "</think>" not in stops:
+        stops.append("</think>")
+    p1_payload["stop"] = stops
+
+    p1_data = post_with_retry(p1_payload, attempts=attempts, state=state, record=False).json()
+    p1_choice = p1_data["choices"][0]
+    p1_msg = p1_choice["message"]
+    p1_finish = p1_choice.get("finish_reason")
+    stop_marker = p1_choice.get("stop_reason") or p1_choice.get("matched_stop")
+    matched_close_think = stop_marker == "</think>"
+
+    if isinstance(p1_msg.get("reasoning_content"), str):
+        reasoning_key = "reasoning_content"
+    elif isinstance(p1_msg.get("reasoning"), str):
+        reasoning_key = "reasoning"
+    else:
+        reasoning_key = "reasoning_content"
+
+    p1_reasoning = p1_msg.get(reasoning_key) if isinstance(p1_msg.get(reasoning_key), str) else ""
+    p1_content = p1_msg.get("content") if isinstance(p1_msg.get("content"), str) else ""
+    p1_tool_calls = p1_msg.get("tool_calls")
+
+    stopped_at_think = p1_finish == "stop" and (matched_close_think or (not p1_tool_calls and not p1_content.strip() and bool(p1_reasoning.strip())))
+    if not stopped_at_think:
+        record_usage(p1_data, state)
+        return p1_data
+
+    think_text = _strip_think_tags(p1_reasoning if p1_reasoning else p1_content)
+    p1_usage = p1_data.get("usage") if isinstance(p1_data.get("usage"), dict) else {}
+    p1_comp = p1_usage.get("completion_tokens")
+    max_tok = payload.get("max_tokens")
+    if type(max_tok) is int and type(p1_comp) is int and p1_comp >= max_tok:
+        record_usage(p1_data, state)
+        return p1_data
+
+    p2_payload = dict(payload)
+    p2_payload["temperature"] = gen_temp
+    if type(max_tok) is int and type(p1_comp) is int and p1_comp > 0:
+        p2_payload["max_tokens"] = max(1, max_tok - p1_comp)
+    p2_payload["messages"] = list(payload["messages"]) + [{"role": "assistant", "content": think_text + "</think>"}]
+    p2_payload["add_generation_prompt"] = False
+    p2_payload["continue_final_message"] = True
+
+    p2_data = post_with_retry(p2_payload, attempts=attempts, state=state, record=False).json()
+    merged = copy.deepcopy(p2_data)
+    merged_msg = merged["choices"][0]["message"]
+    merged_msg[reasoning_key] = think_text
+    other_key = "reasoning" if reasoning_key == "reasoning_content" else "reasoning_content"
+    merged_msg.pop(other_key, None)
+
+    p2_usage = p2_data.get("usage") if isinstance(p2_data.get("usage"), dict) else {}
+    merged["usage"] = _merge_split_usage(p1_usage, p2_usage)
+
+    p2_details = p2_usage.get("prompt_tokens_details")
+    p2_cached = p2_details.get("cached_tokens") if isinstance(p2_details, dict) else None
+    print(
+        ts()
+        + "  [split-temp] think_t="
+        + str(think_temp)
+        + " ("
+        + str(p1_comp)
+        + " tok) -> gen_t="
+        + str(gen_temp)
+        + " ("
+        + str(p2_usage.get("completion_tokens"))
+        + " tok, p2_cached="
+        + str(p2_cached)
+        + "/"
+        + str(p2_usage.get("prompt_tokens"))
+        + ")"
+    )
+    record_usage(merged, state)
+    return merged
+
+
 def apply_reasoning(payload):
-    effort = _cfg("effort", "high")
+    effort = _EFFORT_OVERRIDE or _cfg("effort", "high")
     # morphllm, Google's OpenAI-compatible endpoint, and local OpenAI-compatible
     # servers (llama.cpp, vLLM, SGLang, TensorFold) take top-level reasoning_effort
     # rather than OpenRouter's nested reasoning object.
     if _PROVIDER in ("opencode-go", "morphllm", "google", "local"):
-        payload["reasoning_effort"] = effort
+        # vLLM validates reasoning_effort against OpenAI's literal ("none", not
+        # "off"); SGLang and Qwen4Renderer both map "none" to Qwen4's "off".
+        payload["reasoning_effort"] = "none" if (_PROVIDER == "local" and effort == "off") else effort
     else:
         payload["reasoning"] = {"effort": effort}
+    ctk_cfg = _cfg("chat_template_kwargs")
+    if isinstance(ctk_cfg, dict):
+        ctk = dict(ctk_cfg)
+        ctk.setdefault("reasoning_effort", effort)
+        if effort in ("off", "none"):
+            ctk["enable_thinking"] = False
+        payload["chat_template_kwargs"] = ctk
     filled = _ensure_reasoning_content(payload.get("messages") or [])
     if filled:
         print(ts() + "  [reasoning] filled reasoning_content on " + str(filled) + " assistant turn(s) for passback")
@@ -1293,9 +1484,13 @@ def apply_model_params(payload):
     endpoint = _cfg("endpoint")
     if endpoint:
         payload["provider"] = {"order": [endpoint], "allow_fallbacks": False}
-    temperature = _cfg("temperature")
+    temperature = _GEN_TEMP_OVERRIDE if _GEN_TEMP_OVERRIDE is not None else _cfg("temperature")
     if temperature is not None:
         payload["temperature"] = temperature
+    for key in ("top_p", "top_k", "presence_penalty"):
+        val = _cfg(key)
+        if val is not None:
+            payload[key] = val
     service_tier = _cfg("service_tier")
     if service_tier:
         payload["service_tier"] = service_tier
@@ -1483,7 +1678,7 @@ def chat(messages, tools, new_messages, state, session_messages):
         summary = None
         used_auto_tool_choice = compaction_tool_choice == "auto"
         try:
-            resp_json = post_with_retry(compaction_payload, attempts=10, state=state).json()
+            resp_json = post_chat_completion(compaction_payload, attempts=10, state=state)
         except Exception as e:
             err_text = getattr(getattr(e, "response", None), "text", "") or str(e)
             if "tool" in err_text.lower():
@@ -1491,7 +1686,7 @@ def chat(messages, tools, new_messages, state, session_messages):
                 used_auto_tool_choice = False
                 stripped = {k: v for k, v in compaction_payload.items() if k not in ("tools", "tool_choice")}
                 try:
-                    resp_json = post_with_retry(stripped, attempts=10, state=state).json()
+                    resp_json = post_chat_completion(stripped, attempts=10, state=state)
                 except Exception as e2:
                     print(ts() + "  [warn] compaction request failed after retries: " + str(e2)[:200])
                     resp_json = None
@@ -1506,7 +1701,7 @@ def chat(messages, tools, new_messages, state, session_messages):
                 print(ts() + "  [warn] compaction returned tool_calls under tool_choice=auto, retrying with tool_choice=none")
                 fallback_payload = dict(compaction_payload, tool_choice="none")
                 try:
-                    resp_json = post_with_retry(fallback_payload, attempts=10, state=state).json()
+                    resp_json = post_chat_completion(fallback_payload, attempts=10, state=state)
                 except Exception as e2:
                     print(ts() + "  [warn] compaction fallback retry failed: " + str(e2)[:200])
                     resp_json = None
@@ -1587,7 +1782,7 @@ def chat(messages, tools, new_messages, state, session_messages):
         print("=" * 70)
         sys.exit(0)
 
-    data = post_with_retry(payload, state=state).json()
+    data = post_chat_completion(payload, state=state)
 
     # providers can omit usage or send null; a zero here would disarm
     # compaction, so fall back to the local estimate of the full list until a
