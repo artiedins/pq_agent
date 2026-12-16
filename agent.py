@@ -61,13 +61,30 @@ MODEL_REGISTRY = {
     "local-inkpi": {"provider": "local", "model": "inkling-pi"},
     "local-qwen38f": {"provider": "local", "model": "Qwen3.8-Flash-Next"},
     "local-qwen4": {"provider": "local", "model": "Qwen4-35B-A3B"},
+    "local-qwen4-low": {"provider": "local", "model": "Qwen4-35B-A3B", "effort": "low"},
+    "local-qwen4-xhigh": {"provider": "local", "model": "Qwen4-35B-A3B", "effort": "xhigh"},
+    "ald-qwen4": {"provider": "local", "model": "Qwen4-35B-A3B"},
+    "ald-qwen4-low": {"provider": "local", "model": "Qwen4-35B-A3B", "effort": "low"},
+    "swift-qwen4": {"provider": "local", "model": "Qwen4-35B-A3B"},
+    "swift-qwen4-low": {"provider": "local", "model": "Qwen4-35B-A3B", "effort": "low"},
+    "fluxacc-qwen4": {"provider": "local", "model": "Qwen4-35B-A3B"},
+    "fluxacc-qwen4-low": {"provider": "local", "model": "Qwen4-35B-A3B", "effort": "low"},
+    "basef-qwen4": {"provider": "local", "model": "Qwen4-35B-A3B"},
+    "basef-qwen4-low": {"provider": "local", "model": "Qwen4-35B-A3B", "effort": "low"},
+    "strata-qwen4": {"provider": "local", "model": "Qwen4-35B-A3B"},
+    "strata-qwen4-low": {"provider": "local", "model": "Qwen4-35B-A3B", "effort": "low"},
+    "unalss-qwen4": {"provider": "local", "model": "Qwen4-35B-A3B"},  # BEST SO FAR
+    "alss-qwen4-low": {"provider": "local", "model": "Qwen4-35B-A3B", "effort": "low"},
+    "nvidia-qwen4": {"provider": "local", "model": "Qwen4-35B-A3B"},  # BEST SO FAR
     "local-qwen4-t10-g10": {"provider": "local", "model": "Qwen4-35B-A3B"},
+    "ablit-qwen4-t10-g10": {"provider": "local", "model": "Qwen4-35B-A3B"},
+    "pi-qwen4-t10-g10": {"provider": "local", "model": "Qwen4-35B-A3B"},
     "local-qwen4-t06-g10": {"provider": "local", "model": "Qwen4-35B-A3B", "thinking_temperature": 0.6},
     "local-qwen4-t10-g06": {"provider": "local", "model": "Qwen4-35B-A3B", "thinking_temperature": 1.0, "temperature": 0.6},
     "local-qwen4-t06-g06": {"provider": "local", "model": "Qwen4-35B-A3B", "temperature": 0.6},
     "mo-dsv41f": {"provider": "morphllm", "model": "morph-dsv41flash-1017"},
     "or-argon": {"provider": "openrouter", "model": "google/gemini-4-argon", "endpoint": "google-vertex/global"},
-    "or-astra62": {"provider": "openrouter", "model": "openai/gpt-6.2-astra", "endpoint": "azure"},
+    "or-astra63": {"provider": "openrouter", "model": "openai/gpt-6.3-astra", "endpoint": "amazon-bedrock/global"},
     "or-carbon": {"provider": "openrouter", "model": "google/gemini-4-carbon", "endpoint": "google-ai-studio/flex"},
     "or-dsv41f": {"provider": "openrouter", "model": "deepseek/deepseek-v4.1-flash-1017", "endpoint": "morph/fp8"},
     "or-ember": {"provider": "openrouter", "model": "meta/muse-ember", "endpoint": "google-vertex/global"},
@@ -901,16 +918,23 @@ def record_usage(data, state):
     prompt_tok = usage.get("prompt_tokens")
     comp_tok = usage.get("completion_tokens")
     total_tok = usage.get("total_tokens")
-    if reasoning is None and type(total_tok) is int and type(prompt_tok) is int and type(comp_tok) is int:
+    gap = total_tok - prompt_tok - comp_tok if (type(total_tok) is int and type(prompt_tok) is int and type(comp_tok) is int) else None
+    reasoning_excluded = False
+    if reasoning is None and gap is not None:
         # Google's OpenAI-compat endpoint omits completion_tokens_details and reports
         # visible output only in completion_tokens while including thinking tokens in
         # total_tokens (billed at the output rate). Derive thinking tokens from the gap.
-        gap = total_tok - prompt_tok - comp_tok
         if gap >= 0 and (_PROVIDER == "google" or gap > 0):
             reasoning = gap
+            reasoning_excluded = gap > 0
+    elif type(reasoning) is int and gap is not None and gap > 0 and gap == reasoning:
+        # Provider reported reasoning_tokens separately and left them out of completion_tokens.
+        reasoning_excluded = True
+    generated_tok = (comp_tok + gap) if (reasoning_excluded and type(comp_tok) is int) else comp_tok
     fields = {
         "prompt_tokens_total": prompt_tok,
         "completion_tokens_total": comp_tok,
+        "generated_tokens_total": generated_tok,
         "reasoning_tokens_total": reasoning,
         "cached_tokens_total": cached,
         "cache_write_tokens_total": cache_write,
@@ -4766,6 +4790,34 @@ def _yaml_quote(text):
     return json.dumps(str(text), ensure_ascii=False)
 
 
+def _yaml_key(text):
+    s = str(text)
+    if re.match(r"^[A-Za-z_][A-Za-z0-9_.-]*$", s) and s.lower() not in ("true", "false", "null", "yes", "no", "on", "off"):
+        return s
+    return _yaml_quote(s)
+
+
+def _format_usd(value):
+    text = "{:.6f}".format(float(value)).rstrip("0")
+    return text + "0" if text.endswith(".") else text
+
+
+def _session_totals(state, start_time, tool_calls_total=0, turns_total=0):
+    elapsed_minutes = max(0.0, (time.time() - start_time) / 60.0)
+    generated_tokens = state.get("generated_tokens_total", 0)
+    tokens_generated_m = generated_tokens / 1_000_000.0
+    return turns_total, tool_calls_total, tokens_generated_m, elapsed_minutes
+
+
+def _format_progress_values(turns, calls, tok_m, mins):
+    return "~~ TT " + str(turns) + ", TC " + str(calls) + ", TK {:.1f}, TMin {:.1f} ~~".format(tok_m, mins)
+
+
+def format_progress_line(state, start_time, tool_calls_total=0, turns_total=0):
+    turns, calls, tok_m, mins = _session_totals(state, start_time, tool_calls_total=tool_calls_total, turns_total=turns_total)
+    return _format_progress_values(turns, calls, tok_m, mins)
+
+
 def _vision_run_stats():
     ledger_path = os.path.join(VISION_STATE_DIR, "ledger.jsonl")
     if not os.path.isfile(ledger_path):
@@ -4791,8 +4843,8 @@ def _vision_run_stats():
     return calls, round(cost, 6)
 
 
-def write_stats(state, start_time, outcome="completed", tool_calls_total=0, initial_mtimes=None):
-    elapsed_minutes = (time.time() - start_time) / 60.0
+def write_stats(state, start_time, outcome="completed", tool_calls_total=0, turns_total=0, initial_mtimes=None):
+    turns, calls, tok_m, elapsed_minutes = _session_totals(state, start_time, tool_calls_total=tool_calls_total, turns_total=turns_total)
     finished_at = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     if ENABLE_PLAYWRIGHT:
         web_mode_name = "browse"
@@ -4806,49 +4858,60 @@ def write_stats(state, start_time, outcome="completed", tool_calls_total=0, init
     stats_path = os.path.join(stats_dir, "stats.yaml")
     ec = state["edit_counts"]
     vision_calls, vision_cost = _vision_run_stats()
+    generated_tok = state.get("generated_tokens_total", 0)
+    reasoning_tok = state.get("reasoning_tokens_total")
+    prompt_tok = state.get("prompt_tokens_total", 0)
+    cached_tok = state.get("cached_tokens_total")
+    cache_write_tok = state.get("cache_write_tokens_total")
+    cost_usd = state.get("cost_usd")
+    api_seconds = state.get("api_seconds", 0.0)
     with open(stats_path, "w", encoding="utf-8") as f:
+        f.write("TT_total_turns: " + str(turns) + "\n")
+        f.write("TC_total_tool_calls: " + str(calls) + "\n")
+        f.write("TK_tokens_generated_M: " + "{:.1f}".format(tok_m) + "\n")
+        f.write("TMin_elapsed_minutes: " + "{:.1f}".format(elapsed_minutes) + "\n")
+        f.write("\n")
         f.write("model_id: " + MODEL_ID + "\n")
         f.write("provider: " + _PROVIDER + "\n")
-        f.write("finished_at: " + _yaml_quote(finished_at) + "\n")
         f.write("outcome: " + outcome + "\n")
+        f.write("finished_at: " + _yaml_quote(finished_at) + "\n")
         f.write("web_mode: " + web_mode_name + "\n")
-        f.write("web_fallback_used: " + ("true" if WEB_FALLBACK_USED["used"] else "false") + "\n")
-        f.write("tool_calls_total: " + str(tool_calls_total) + "\n")
-        f.write("vision_calls: " + str(vision_calls) + "\n")
-        f.write("vision_cost_usd: " + str(vision_cost) + "\n")
+        if WEB_FALLBACK_USED["used"]:
+            f.write("web_fallback_used: true\n")
+        f.write("\n")
+        f.write("compactions: " + str(state["compaction_count"]) + "\n")
         f.write("final_context_tokens: " + str(state["last_post_tokens"]) + "\n")
-        f.write("compaction_count: " + str(state["compaction_count"]) + "\n")
-        f.write("elapsed_minutes: " + "{:.2f}".format(elapsed_minutes) + "\n")
-        for key in (
-            "api_attempts",
-            "api_responses",
-            "api_seconds",
-            "prompt_tokens_total",
-            "completion_tokens_total",
-            "reasoning_tokens_total",
-            "cached_tokens_total",
-            "cache_write_tokens_total",
-            "cost_usd",
-        ):
-            value = state.get(key)
-            f.write(key + ": " + (str(value) if value is not None else "null") + "\n")
-            if key.endswith("_total") or key == "cost_usd":
-                f.write(key + "_responses: " + str(state.get(key + "_responses", 0)) + "\n")
-        f.write("edit_counts:\n")
-        f.write("  write: " + str(ec["write"]) + "\n")
-        f.write("  edit: " + str(ec["edit"]) + "\n")
+        f.write("api_attempts: " + str(state.get("api_attempts", 0)) + "\n")
+        f.write("api_responses: " + str(state.get("api_responses", 0)) + "\n")
+        f.write("api_seconds: " + "{:.1f}".format(api_seconds) + "\n")
+        if cost_usd is not None:
+            f.write("cost_usd: " + _format_usd(cost_usd) + "\n")
+        if vision_calls > 0:
+            f.write("vision_calls: " + str(vision_calls) + "\n")
+            f.write("vision_cost_usd: " + _format_usd(vision_cost) + "\n")
+        f.write("\n")
+        f.write("tokens:\n")
+        f.write("  generated: " + str(generated_tok) + "\n")
+        if reasoning_tok is not None:
+            f.write("  reasoning: " + str(reasoning_tok) + "\n")
+        f.write("  prompt: " + str(prompt_tok) + "\n")
+        if cached_tok is not None:
+            f.write("  cached: " + str(cached_tok) + "\n")
+            if prompt_tok > 0:
+                f.write("  cache_hit_pct: " + "{:.1f}".format(100.0 * cached_tok / prompt_tok) + "\n")
+        if cache_write_tok:
+            f.write("  cache_write: " + str(cache_write_tok) + "\n")
+        f.write("\n")
         if TOOL_STATS["counts"]:
             f.write("tool_counts:\n")
             for tname in sorted(TOOL_STATS["counts"]):
-                f.write("  " + _yaml_quote(tname) + ": " + str(TOOL_STATS["counts"][tname]) + "\n")
+                f.write("  " + _yaml_key(tname) + ": " + str(TOOL_STATS["counts"][tname]) + "\n")
         else:
             f.write("tool_counts: {}\n")
         if TOOL_STATS["errors"]:
             f.write("tool_errors:\n")
             for tname in sorted(TOOL_STATS["errors"]):
-                f.write("  " + _yaml_quote(tname) + ": " + str(TOOL_STATS["errors"][tname]) + "\n")
-        else:
-            f.write("tool_errors: {}\n")
+                f.write("  " + _yaml_key(tname) + ": " + str(TOOL_STATS["errors"][tname]) + "\n")
         if files_mod:
             f.write("files_modified:\n")
             for rel in files_mod:
@@ -4858,6 +4921,7 @@ def write_stats(state, start_time, outcome="completed", tool_calls_total=0, init
     total_edits = ec["write"] + ec["edit"]
     if total_edits > 0:
         print(ts() + "Edit methods used: write=" + str(ec["write"]) + " edit=" + str(ec["edit"]) + " (total=" + str(total_edits) + ")")
+    print(_format_progress_values(turns, calls, tok_m, elapsed_minutes), flush=True)
     print(ts() + "Stats written to task_report/stats.yaml")
 
 
@@ -4974,6 +5038,12 @@ def _normalize_assistant_message(msg):
         msg.pop("tool_calls", None)
         if not isinstance(msg.get("content"), str):
             msg["content"] = ""
+    # Engines that emit both reasoning_content and reasoning (e.g. Flux Engine's
+    # Rust serde alias) reject echoing both back with HTTP 400 "duplicate field".
+    if "reasoning_content" in msg and "reasoning" in msg:
+        if not msg.get("reasoning_content") and msg.get("reasoning"):
+            msg["reasoning_content"] = msg["reasoning"]
+        msg.pop("reasoning", None)
     return msg
 
 
@@ -5183,6 +5253,7 @@ def main():
     print(ts() + "Starting agent loop...\n")
 
     tool_calls_done = 0
+    turns_done = 0
     warned_precompact = False
     compaction_grace_used = False
     last_seen_compactions = 0
@@ -5222,6 +5293,7 @@ def main():
                     continue
                 raise RuntimeError("Provider repeatedly returned finish_reason=error after " + str(MAX_ERROR_RESCUES) + " retries; no tool calls were executed for these responses")
             error_rescues = 0
+            turns_done += 1
 
             new_messages.append(_normalize_assistant_message(msg))
 
@@ -5288,7 +5360,7 @@ def main():
                 else:
                     new_messages.append({"role": "user", "content": status})
 
-                print("TTC", tool_calls_done, flush=True)
+                print(format_progress_line(state, start_time, tool_calls_total=tool_calls_done, turns_total=turns_done), flush=True)
                 projected_tokens = state["last_post_tokens"] + est_messages_tokens(new_messages)
                 ctx_frac = (projected_tokens / MAX_CONTEXT_LENGTH) if MAX_CONTEXT_LENGTH else 0.0
 
@@ -5316,6 +5388,7 @@ def main():
             if finish == "length":
                 length_rescues += 1
                 _handle_length_truncation(state, new_messages, length_rescues, had_tool_calls=False)
+                print(format_progress_line(state, start_time, tool_calls_total=tool_calls_done, turns_total=turns_done), flush=True)
                 continue
 
             while any(e.get("yielded") and e["proc"].poll() is None for e in PROCS.values()):
@@ -5330,6 +5403,7 @@ def main():
             deliveries = _collect_background_deliveries() + drain_user_inbox()
             if deliveries:
                 new_messages.extend({"role": "user", "content": notice} for notice in deliveries)
+                print(format_progress_line(state, start_time, tool_calls_total=tool_calls_done, turns_total=turns_done), flush=True)
                 continue
 
             report_path = os.path.join(WORKSPACE, "task_report", "report.md")
@@ -5347,6 +5421,7 @@ def main():
                             "content": "[harness notice] You ended your turn but task_report/report.md is missing or too short. If the task is finished, use write to create it now, following the Task Report guidance in the system prompt, then reply with a short confirmation. Otherwise keep working with tool calls.",
                         }
                     )
+                    print(format_progress_line(state, start_time, tool_calls_total=tool_calls_done, turns_total=turns_done), flush=True)
                     continue
                 write_stub_report(report_path, msg.get("content"), report_rescues)
                 RUN_OUTCOME["value"] = "stub_report"
@@ -5358,7 +5433,7 @@ def main():
 
     finally:
         try:
-            write_stats(state, start_time, outcome=RUN_OUTCOME["value"], tool_calls_total=tool_calls_done, initial_mtimes=initial_mtimes)
+            write_stats(state, start_time, outcome=RUN_OUTCOME["value"], tool_calls_total=tool_calls_done, turns_total=turns_done, initial_mtimes=initial_mtimes)
         except Exception as e:
             print(ts() + "[warn] failed to write stats: " + str(e))
         for h in list(PROCS.keys()):
