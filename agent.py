@@ -55,39 +55,9 @@ MODEL_REGISTRY = {
     "go-step5": {"provider": "opencode-go", "model": "step-5"},
     "goog-carbon": {"provider": "google", "model": "gemini-4-carbon", "service_tier": "flex", "max_tokens": 32768},
     "goog-neon": {"provider": "google", "model": "gemini-4-neon", "service_tier": "flex"},
-    # "local-qwen4-low": {"provider": "local", "model": "Qwen4-35B-A3B", "effort": "low"},
-    # "local-qwen4-xhigh": {"provider": "local", "model": "Qwen4-35B-A3B", "effort": "xhigh"},
-    # "local-qwen4-t06-g10": {"provider": "local", "model": "Qwen4-35B-A3B", "thinking_temperature": 0.6},
-    # "local-qwen4-t10-g06": {"provider": "local", "model": "Qwen4-35B-A3B", "thinking_temperature": 1.0, "temperature": 0.6},
-    # "local-qwen4-t06-g06": {"provider": "local", "model": "Qwen4-35B-A3B", "temperature": 0.6},
-    "base-qwen4": {"provider": "local", "model": "Qwen4-35B-A3B"},
-    "base-alss-qwen4": {"provider": "local", "model": "Qwen4-35B-A3B"},
-    "fp8-alss-qwen4": {"provider": "local", "model": "Qwen4-35B-A3B"},
-    "nvidia-alss-qwen4": {"provider": "local", "model": "Qwen4-35B-A3B"},
-    "local-glm53f": {"provider": "local", "model": "GLM-5.3-Flash"},
-    "local-ink2mini": {"provider": "local", "model": "inkling-2-mini"},
-    "local-inkderisked": {"provider": "local", "model": "inkling-derisked"},
-    "local-inkpi": {"provider": "local", "model": "inkling-pi"},
-    "local-qwen38f": {"provider": "local", "model": "Qwen3.8-Flash-Next"},
-    "local-qwen4": {"provider": "local", "model": "Qwen4-35B-A3B"},
-    "ald-qwen4": {"provider": "local", "model": "Qwen4-35B-A3B"},
-    "ald-qwen4-low": {"provider": "local", "model": "Qwen4-35B-A3B", "effort": "low"},
-    "swift-qwen4": {"provider": "local", "model": "Qwen4-35B-A3B"},
-    "swift-qwen4-low": {"provider": "local", "model": "Qwen4-35B-A3B", "effort": "low"},
-    "fluxacc-qwen4": {"provider": "local", "model": "Qwen4-35B-A3B"},
-    "fluxacc-qwen4-low": {"provider": "local", "model": "Qwen4-35B-A3B", "effort": "low"},
-    "basef-qwen4": {"provider": "local", "model": "Qwen4-35B-A3B"},
-    "basef-qwen4-low": {"provider": "local", "model": "Qwen4-35B-A3B", "effort": "low"},
-    "strata-qwen4": {"provider": "local", "model": "Qwen4-35B-A3B"},
-    "strata-qwen4-low": {"provider": "local", "model": "Qwen4-35B-A3B", "effort": "low"},
-    "alss-qwen4-low": {"provider": "local", "model": "Qwen4-35B-A3B", "effort": "low"},
-    "nvidia-qwen4": {"provider": "local", "model": "Qwen4-35B-A3B"},  # BEST SO FAR
-    "local-qwen4-t10-g10": {"provider": "local", "model": "Qwen4-35B-A3B"},
-    "ablit-qwen4-t10-g10": {"provider": "local", "model": "Qwen4-35B-A3B"},
-    "pi-qwen4-t10-g10": {"provider": "local", "model": "Qwen4-35B-A3B"},
     "mo-dsv41f": {"provider": "morphllm", "model": "morph-dsv41flash-1017"},
     "or-argon": {"provider": "openrouter", "model": "google/gemini-4-argon", "endpoint": "google-vertex/global"},
-    "or-astra63": {"provider": "openrouter", "model": "openai/gpt-6.3-astra", "endpoint": "amazon-bedrock/global"},
+    "or-astra63": {"provider": "openrouter", "model": "openai/gpt-6.3-astra:floor"},
     "or-carbon": {"provider": "openrouter", "model": "google/gemini-4-carbon", "endpoint": "google-ai-studio/flex"},
     "or-dsv41f": {"provider": "openrouter", "model": "deepseek/deepseek-v4.1-flash-1017", "endpoint": "morph/fp8"},
     "or-ember": {"provider": "openrouter", "model": "meta/muse-ember", "endpoint": "google-vertex/global"},
@@ -115,6 +85,22 @@ MODEL_REGISTRY = {
     "or-step5": {"provider": "openrouter", "model": "stepfun/step-5", "endpoint": "stepfun/fp8"},
     "or-terra56": {"provider": "openrouter", "model": "openai/gpt-5.6-terra", "endpoint": "azure"},
     "or-terra61": {"provider": "openrouter", "model": "openai/gpt-6.1-terra", "endpoint": "azure"},
+    "qwen4-ablit": {"provider": "local", "model": "Qwen4-35B-A3B:abliterated"},
+    "qwen4-h11": {"provider": "local", "model": "Qwen4-35B-A3B", "effort": "high", "thinking_temperature": 1.0, "temperature": 1.0},
+    "qwen4-h17": {"provider": "local", "model": "Qwen4-35B-A3B", "effort": "high", "thinking_temperature": 1.0, "temperature": 0.7},
+    "qwen4-h71": {"provider": "local", "model": "Qwen4-35B-A3B", "effort": "high", "thinking_temperature": 0.7, "temperature": 1.0},
+    "qwen4-h77": {"provider": "local", "model": "Qwen4-35B-A3B", "effort": "high", "thinking_temperature": 0.7, "temperature": 0.7},
+    "qwen4-l11": {"provider": "local", "model": "Qwen4-35B-A3B", "effort": "low", "thinking_temperature": 1.0, "temperature": 1.0},
+    "qwen4-l17": {"provider": "local", "model": "Qwen4-35B-A3B", "effort": "low", "thinking_temperature": 1.0, "temperature": 0.7},
+    "qwen4-l71": {"provider": "local", "model": "Qwen4-35B-A3B", "effort": "low", "thinking_temperature": 0.7, "temperature": 1.0},
+    "qwen4-l77": {"provider": "local", "model": "Qwen4-35B-A3B", "effort": "low", "thinking_temperature": 0.7, "temperature": 0.7},
+    "qwen4-x11": {"provider": "local", "model": "Qwen4-35B-A3B", "effort": "xhigh", "thinking_temperature": 1.0, "temperature": 1.0},
+    "qwen4-x17": {"provider": "local", "model": "Qwen4-35B-A3B", "effort": "xhigh", "thinking_temperature": 1.0, "temperature": 0.7},
+    "qwen4-x71": {"provider": "local", "model": "Qwen4-35B-A3B", "effort": "xhigh", "thinking_temperature": 0.7, "temperature": 1.0},
+    "qwen4-x77": {"provider": "local", "model": "Qwen4-35B-A3B", "effort": "xhigh", "thinking_temperature": 0.7, "temperature": 0.7},
+    # duplicated for testing
+    "qwen4-h111hk": {"provider": "local", "model": "Qwen4-35B-A3B", "effort": "high", "thinking_temperature": 1.0, "temperature": 1.0},
+    "qwen4-h112hk": {"provider": "local", "model": "Qwen4-35B-A3B", "effort": "high", "thinking_temperature": 1.0, "temperature": 1.0},
 }
 
 
@@ -130,6 +116,7 @@ if MODEL_ID not in MODEL_REGISTRY:
 # so local entries only need provider, model, and any non-default overrides.
 PROVIDER_DEFAULTS = {
     "local": {
+        "context_window": 262144,
         "max_tokens": 32768,
         "rescue_max_tokens": 65536,
         "temperature": 1.0,
@@ -277,10 +264,111 @@ def _parse_float_env(name):
     return val
 
 
+def _parse_int_env(name, min_val=None):
+    raw = os.environ.get(name)
+    if raw is None or not str(raw).strip():
+        return None
+    try:
+        val = int(str(raw).strip())
+    except ValueError:
+        sys.exit("Error: " + name + " must be an integer (got '" + str(raw) + "').")
+    if min_val is not None and val < min_val:
+        sys.exit("Error: " + name + " must be at least " + str(min_val) + " (got " + str(val) + ").")
+    return val
+
+
 _MODEL_STRING = os.environ.get("PQ_LOCAL_MODEL") if (_PROVIDER == "local" and os.environ.get("PQ_LOCAL_MODEL")) else str(_cfg("model"))
 _THINK_TEMP_OVERRIDE = _parse_float_env("PQ_THINK_TEMP")
 _GEN_TEMP_OVERRIDE = _parse_float_env("PQ_GEN_TEMP")
 _EFFORT_OVERRIDE = (os.environ.get("PQ_REASONING_EFFORT") or "").strip() or None
+_MAX_CONTEXT_OVERRIDE = _parse_int_env("PQ_MAX_CONTEXT_LENGTH", min_val=16384)
+_SERVED_CONTEXT_WINDOW = None
+
+
+def _effective_context_window():
+    configured = _cfg("context_window")
+    if type(configured) is int and configured > 0 and type(_SERVED_CONTEXT_WINDOW) is int and _SERVED_CONTEXT_WINDOW > 0:
+        return min(configured, _SERVED_CONTEXT_WINDOW)
+    if type(configured) is int and configured > 0:
+        return configured
+    if type(_SERVED_CONTEXT_WINDOW) is int and _SERVED_CONTEXT_WINDOW > 0:
+        return _SERVED_CONTEXT_WINDOW
+    return None
+
+
+def _max_context_length():
+    if _MAX_CONTEXT_OVERRIDE is not None:
+        return _MAX_CONTEXT_OVERRIDE
+    val = _cfg("max_context_length")
+    if type(val) is int and val > 0:
+        return val
+    return MAX_CONTEXT_LENGTH
+
+
+def _clamp_max_tokens(requested, prompt_tokens):
+    win = _effective_context_window()
+    if not win:
+        return requested
+    available = win - max(0, int(prompt_tokens)) - 2048
+    clamped = min(requested, max(1024, available))
+    if clamped < requested:
+        print(ts() + "  [warn] clamping max_tokens from " + str(requested) + " to " + str(clamped) + " (prompt ~" + str(int(prompt_tokens)) + ", context_window=" + str(win) + ")")
+    return clamped
+
+
+def _local_models_url(api_url):
+    if api_url.endswith("/chat/completions"):
+        return api_url[: -len("/chat/completions")] + "/models"
+    if "/v1/" in api_url:
+        return api_url.split("/v1/", 1)[0] + "/v1/models"
+    return api_url.rstrip("/") + "/models"
+
+
+def _local_model_match(target, entries):
+    # SGLang and vLLM expose base models and LoRA adapters as separate /v1/models
+    # entries (e.g. id="Qwen4-35B-A3B" and id="abliterated" with parent="Qwen4-35B-A3B"),
+    # while requests invoke the adapter as "base:lora".
+    for entry in entries:
+        if entry.get("id") == target:
+            mml = entry.get("max_model_len")
+            return True, mml if type(mml) is int and mml > 0 else None
+    if ":" in target:
+        base, lora = target.split(":", 1)
+        base_entry = next((e for e in entries if e.get("id") == base), None)
+        lora_entry = next((e for e in entries if e.get("id") == lora and e.get("parent") in (None, base)), None)
+        if base_entry is not None and lora_entry is not None:
+            mml = lora_entry.get("max_model_len") or base_entry.get("max_model_len")
+            return True, mml if type(mml) is int and mml > 0 else None
+    return False, None
+
+
+def verify_local_server():
+    global _SERVED_CONTEXT_WINDOW
+    if _PROVIDER != "local" or DEBUG_PROMPTS:
+        return None
+    models_url = _local_models_url(_API_URL)
+    try:
+        resp = requests.get(models_url, headers=_API_HEADERS, timeout=(3, 3))
+        resp.raise_for_status()
+        payload = resp.json()
+    except Exception as e:
+        sys.exit("Error: local model server check failed at " + models_url + " (" + str(e) + "). Start the local server before running.")
+    entries = payload.get("data") if isinstance(payload, dict) else None
+    if not isinstance(entries, list):
+        sys.exit("Error: unexpected /v1/models response from " + models_url + ".")
+    entries = [e for e in entries if isinstance(e, dict)]
+    matched, max_model_len = _local_model_match(_MODEL_STRING, entries)
+    if not matched:
+        served = []
+        for e in entries:
+            eid = e.get("id")
+            parent = e.get("parent")
+            if eid:
+                served.append((str(parent) + ":" + str(eid)) if parent else str(eid))
+        served_str = ", ".join(served) if served else "(none)"
+        sys.exit("Error: local server at " + models_url + " does not serve '" + _MODEL_STRING + "'. Served models: " + served_str)
+    _SERVED_CONTEXT_WINDOW = max_model_len
+    return {"url": models_url, "max_model_len": max_model_len}
 
 
 # PQ_PLAYWRIGHT selects the web backend:
@@ -338,6 +426,7 @@ MAX_COMMAND_RESULT_TOKENS = 9000
 MAX_REPORT_RESCUES = 8
 MAX_LENGTH_RESCUES = 6
 MAX_ERROR_RESCUES = 2
+MAX_EMPTY_STOP_RESCUES = 2
 
 API_REQUEST_TIMEOUT = 900
 API_RETRY_BUDGET_SECONDS = 1800
@@ -948,6 +1037,8 @@ def record_usage(data, state):
         if valid and value >= 0 and math.isfinite(value):
             state[key] = state.get(key, 0) + value
             state[key + "_responses"] = state.get(key + "_responses", 0) + 1
+    if type(prompt_tok) is int and prompt_tok > 0:
+        state["peak_context_tokens"] = max(state.get("peak_context_tokens", 0), prompt_tok)
     print(
         ts()
         + "  [usage] prompt="
@@ -961,6 +1052,103 @@ def record_usage(data, state):
         + " cost="
         + str(usage.get("cost"))
     )
+
+
+_DATA_URI_IMAGE_RE = re.compile(r"data:(image/[a-zA-Z0-9.+-]+);base64,[A-Za-z0-9+/=]+")
+JOURNAL_RESULT_MAX_CHARS = 32000
+JOURNAL_ARGS_MAX_CHARS = 4000
+JOURNAL_TEXT_MAX_CHARS = 64000
+
+
+def _journal_truncate(text, max_chars):
+    if len(text) <= max_chars:
+        return text, False
+    head = (max_chars * 2) // 3
+    tail = max(1, max_chars - head)
+    omitted = len(text) - head - tail
+    return text[:head] + "\n... middle omitted (" + str(omitted) + " chars) ...\n" + text[-tail:], True
+
+
+def _journal_sanitize(value, max_chars=JOURNAL_RESULT_MAX_CHARS):
+    if value is None:
+        return "", 0, False
+    if isinstance(value, list):
+        parts = []
+        img_mimes = []
+        for item in value:
+            if isinstance(item, dict):
+                itype = item.get("type")
+                if itype == "text" and isinstance(item.get("text"), str):
+                    parts.append(item["text"])
+                elif itype == "image_url":
+                    url = (item.get("image_url") or {}).get("url", "") if isinstance(item.get("image_url"), dict) else ""
+                    m = re.match(r"data:(image/[a-zA-Z0-9.+-]+);base64,", url)
+                    img_mimes.append(m.group(1) if m else "image/unknown")
+                else:
+                    parts.append(json.dumps(item, ensure_ascii=False, default=str))
+            else:
+                parts.append(str(item))
+        if img_mimes:
+            unique_mimes = ", ".join(sorted(set(img_mimes)))
+            label = "[1 image: " + unique_mimes + "]" if len(img_mimes) == 1 else "[" + str(len(img_mimes)) + " images: " + unique_mimes + "]"
+            parts.append(label)
+        text = "\n".join(parts)
+    elif isinstance(value, str):
+        text = _DATA_URI_IMAGE_RE.sub(lambda m: "[1 image: " + m.group(1) + "]", value)
+    else:
+        text = json.dumps(value, ensure_ascii=False, default=str)
+    orig_chars = len(text)
+    bounded, truncated = _journal_truncate(text, max_chars)
+    return bounded, orig_chars, truncated
+
+
+class SessionJournal:
+    def __init__(self, path):
+        self.path = path
+        self.seq = 0
+        self.last_id = None
+        self.window = 0
+        self.turn = 0
+        self._fp = None
+        try:
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            self._fp = open(path, "a", encoding="utf-8", buffering=1)
+        except OSError as e:
+            print(ts() + "  [warn] session journal unavailable: " + str(e))
+
+    def emit(self, rec_type, fields=None):
+        if self._fp is None:
+            return None
+        self.seq += 1
+        rec_id = "e{:04d}".format(self.seq)
+        rec = {
+            "id": rec_id,
+            "parent_id": self.last_id,
+            "window": self.window,
+            "turn": self.turn,
+            "ts": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            "type": rec_type,
+        }
+        if isinstance(fields, dict):
+            for k, v in fields.items():
+                if v is not None:
+                    rec[k] = v
+        try:
+            self._fp.write(json.dumps(rec, ensure_ascii=False, default=str) + "\n")
+            self._fp.flush()
+            self.last_id = rec_id
+        except OSError as e:
+            print(ts() + "  [warn] session journal write failed: " + str(e))
+            self.close()
+        return rec_id
+
+    def close(self):
+        if self._fp is not None:
+            try:
+                self._fp.close()
+            except OSError:
+                pass
+            self._fp = None
 
 
 def _repair_tool_call(tc, tc_id):
@@ -1464,6 +1652,12 @@ def post_chat_completion(payload, attempts=15, state=None):
 
     p2_details = p2_usage.get("prompt_tokens_details")
     p2_cached = p2_details.get("cached_tokens") if isinstance(p2_details, dict) else None
+    p2_prompt = p2_usage.get("prompt_tokens")
+    if state is not None:
+        state["split_temp_calls"] = state.get("split_temp_calls", 0) + 1
+        if type(p2_cached) is int and type(p2_prompt) is int and p2_prompt > 0:
+            state["split_temp_p2_cached"] = state.get("split_temp_p2_cached", 0) + p2_cached
+            state["split_temp_p2_prompt"] = state.get("split_temp_p2_prompt", 0) + p2_prompt
     print(
         ts()
         + "  [split-temp] think_t="
@@ -1477,7 +1671,7 @@ def post_chat_completion(payload, attempts=15, state=None):
         + " tok, p2_cached="
         + str(p2_cached)
         + "/"
-        + str(p2_usage.get("prompt_tokens"))
+        + str(p2_prompt)
         + ")"
     )
     record_usage(merged, state)
@@ -1621,15 +1815,22 @@ def _wrap_new_tool_results(new_messages):
             m["content"] = json.dumps({"result": m["content"]}, ensure_ascii=False)
 
 
-def _pretrim_for_compaction(history):
-    # Shrink newest large tool results first until history fits under 105% of
-    # MAX_CONTEXT_LENGTH, keeping the older message prefix untouched for provider
-    # prompt caching and preserving valid JSON wrapping on Gemini runs.
-    token_budget = int(MAX_CONTEXT_LENGTH * 1.05)
-    total = est_messages_tokens(history)
+def _pretrim_for_compaction(history, compaction_max_tok, state=None, known_prompt_tokens=0):
+    # Shrink newest large tool results first only when the compaction payload
+    # would exceed the server's context window (leaving room for the summary
+    # output), preserving the older prefix for KV caching and valid JSON
+    # wrapping on Gemini runs.
+    win = _effective_context_window()
+    if win:
+        token_budget = max(16384, win - compaction_max_tok - 4096)
+    else:
+        token_budget = int(_max_context_length() * 1.05)
+    total = max(est_messages_tokens(history), int(known_prompt_tokens or 0))
     if total <= token_budget:
-        return
-    print(ts() + "  [warn] compaction payload ~" + str(total) + " tokens, pre-trimming large tool results")
+        return False
+    if state is not None:
+        state["pretrim_events"] = state.get("pretrim_events", 0) + 1
+    print(ts() + "  [warn] compaction payload ~" + str(total) + " tokens (budget " + str(token_budget) + "), pre-trimming large tool results")
     for m in reversed(history):
         if total <= token_budget:
             break
@@ -1655,42 +1856,52 @@ def _pretrim_for_compaction(history):
         kept = json.dumps({"result": kept_inner}, ensure_ascii=False) if wrapped else kept_inner
         total -= est - est_tokens(kept)
         m["content"] = kept
+    return True
 
 
-def chat(messages, tools, new_messages, state, session_messages):
+def chat(messages, tools, new_messages, state, session_messages, journal=None):
     _wrap_new_tool_results(new_messages)
     new_prompt_tokens = est_messages_tokens(new_messages)
     pre_prompt_total_context = state["last_post_tokens"] + new_prompt_tokens
-    hard_cap = int(MAX_CONTEXT_LENGTH * 1.18)
+    max_ctx = _max_context_length()
+    hard_cap = int(max_ctx * 1.18)
+    win = _effective_context_window()
+    if win:
+        hard_cap = min(hard_cap, max(max_ctx, win - _cfg("max_tokens", DEFAULT_MAX_TOKENS) - 4096))
 
     use_grace = False
-    if pre_prompt_total_context > MAX_CONTEXT_LENGTH and state.get("allow_precompact_grace") and pre_prompt_total_context <= hard_cap:
+    if pre_prompt_total_context > max_ctx and state.get("allow_precompact_grace") and pre_prompt_total_context <= hard_cap:
         state["allow_precompact_grace"] = False
         use_grace = True
         print(ts() + "  [compaction] granting 1-turn grace pass at " + str(pre_prompt_total_context) + " tokens so model can save NOTES.md/report.md")
 
-    if pre_prompt_total_context > MAX_CONTEXT_LENGTH and not use_grace:
+    compacted_this_turn = False
+    if pre_prompt_total_context > max_ctx and not use_grace:
+        compacted_this_turn = True
         print(ts() + "PERFORM COMPACTION", flush=True)
         state["compaction_count"] += 1
 
         compaction_prompt = (
             "### Write Context Summary\n"
-            "We have reached the context limit and must summarize our work before continuing (context compaction). The harness permits no tool calls on this turn, so reply with clear, direct text only following the Writing Guide (no em dashes, no filler, state each fact once). In the resumed context you will get the system prompt, the initial task prompt, and this summary, while `NOTES.md` stays on disk intact. Do not repeat the system or task prompts, and do not copy blocks already saved in `NOTES.md`; name the `NOTES.md` section and focus on in-flight state, decisions, exact file/line findings not yet on disk, and remaining steps.\n"
+            "Context is full, so summarize your work before continuing. Tool calls are disabled on this turn. Reply with clear, direct prose following the Writing Guide (no em dashes, no filler, state each fact once). The resumed context will include the system prompt, the initial task prompt, and this summary; `NOTES.md` and the session log at `task_report/session.jsonl` remain on disk. Do not repeat the prompts or copy blocks already saved in `NOTES.md`. Cite the `NOTES.md` section where details live, and focus on active state, decisions, exact file and line findings not yet on disk, and remaining steps.\n"
             "\nContext summary template:\n"
             "- **Responses to user:** One-line task goal plus answers or verified results produced so far.\n"
             "- **Outcome:** Decisions made, files changed, and commands or checks run with observed outputs.\n"
             "- **Uncertainties:** Open questions or unverified assumptions, and how to test them.\n"
             "- **Environment:** Include only when a tool, browser, or harness failure occurred; omit on clean runs.\n"
-            "- **Continuity:** Exact next concrete actions, active job IDs, and in-flight state. Label any proposed approach you have not run yet as untested.\n"
+            "- **Continuity:** Exact next concrete actions, active job IDs, and active state. Label any proposed approach you have not run yet as untested.\n"
             "\nWrite a self-contained handoff with exact paths and numbers. Separate tested observations from untested ideas, and avoid dangling references such as 'as above'.\n"
         )
 
         full_history = messages + new_messages
         new_messages.clear()
         preserved_inbox = _preserved_inbox(full_history)
-        _pretrim_for_compaction(full_history)
         compaction_max_tok = min(COMPACTION_MAX_TOKENS, _cfg("max_tokens", DEFAULT_MAX_TOKENS))
+        pretrimmed = _pretrim_for_compaction(full_history, compaction_max_tok, state=state, known_prompt_tokens=pre_prompt_total_context)
         compaction_input = full_history + [{"role": "user", "content": compaction_prompt}]
+        compaction_est = est_messages_tokens(compaction_input)
+        compaction_prompt_tokens = compaction_est if pretrimmed else max(pre_prompt_total_context, compaction_est)
+        compaction_max_tok = _clamp_max_tokens(compaction_max_tok, compaction_prompt_tokens)
         compaction_tool_choice = "auto" if _use_auto_tool_choice_on_compaction() else "none"
         compaction_payload = {
             "model": _MODEL_STRING,
@@ -1746,11 +1957,15 @@ def chat(messages, tools, new_messages, state, session_messages):
 
         if summary:
             content = "[context compacted] Session summary:\n" + summary + _touched_block()
-            content += "\n\nContinue the task from where this summary leaves off. Compaction is not task completion."
+            content += (
+                "\n\nPrior turns from this session remain on disk in `task_report/session.jsonl` (grouped by `window`) "
+                "if you need exact earlier commands or tool outputs not saved in `NOTES.md`."
+                "\nContinue the task from where this summary leaves off. Compaction is not task completion."
+            )
             summary_msg = {"role": "user", "content": content}
             new_session = make_preamble(session_messages[0]["content"], session_messages[1]["content"], fresh_runtime) + [summary_msg] + preserved_inbox
         else:
-            budget = int(MAX_CONTEXT_LENGTH * 0.3)
+            budget = int(max_ctx * 0.3)
             n = len(full_history)
             start = n
             used = 0
@@ -1764,17 +1979,39 @@ def chat(messages, tools, new_messages, state, session_messages):
                 start += 1
             note = {
                 "role": "user",
-                "content": "[context compacted] Automatic summarization failed; older messages were dropped and only recent raw messages follow. Re-read NOTES.md and files on disk to recover earlier findings before continuing."
+                "content": (
+                    "[context compacted] Automatic summarization failed, so older messages were dropped and only recent messages follow. "
+                    "Check `NOTES.md`, files on disk, or earlier windows in `task_report/session.jsonl` to recover prior findings before continuing."
+                )
                 + _touched_block(),
             }
             prior = [m for m in preserved_inbox if not any(h.get("role") == "user" and h.get("content") == m["content"] for h in full_history[start:])]
             new_session = make_preamble(session_messages[0]["content"], session_messages[1]["content"], fresh_runtime) + [note] + prior + full_history[start:]
 
+        if journal is not None:
+            from_win = journal.window
+            to_win = from_win + 1
+            sum_text, sum_chars, _ = _journal_sanitize(summary or note["content"], max_chars=JOURNAL_TEXT_MAX_CHARS)
+            journal.emit(
+                "compaction",
+                {
+                    "compaction_index": state["compaction_count"],
+                    "from_window": from_win,
+                    "to_window": to_win,
+                    "pre_context_tokens": pre_prompt_total_context,
+                    "pretrimmed": pretrimmed,
+                    "fallback_raw_tail": summary is None,
+                    "chars": sum_chars,
+                    "summary": sum_text,
+                },
+            )
+            journal.window = to_win
+
         messages.clear()
         messages += new_session
 
     else:
-        pct = 100 * pre_prompt_total_context / MAX_CONTEXT_LENGTH
+        pct = 100 * pre_prompt_total_context / max_ctx
         warn = " [!]" if pct > 80 else ""
         # pid on the ctx line so the final line of a dead run always carries
         # process identity (report 005)
@@ -1783,7 +2020,10 @@ def chat(messages, tools, new_messages, state, session_messages):
     messages += new_messages
     new_messages.clear()
 
-    max_tok = state.get("max_tokens_override", _cfg("max_tokens", DEFAULT_MAX_TOKENS))
+    est_before_post = est_messages_tokens(messages)
+    prompt_est = est_before_post if compacted_this_turn else max(pre_prompt_total_context, est_before_post)
+    requested_max_tok = state.get("max_tokens_override", _cfg("max_tokens", DEFAULT_MAX_TOKENS))
+    max_tok = _clamp_max_tokens(requested_max_tok, prompt_est)
     payload = {
         "model": _MODEL_STRING,
         "tools": tools,
@@ -1809,13 +2049,17 @@ def chat(messages, tools, new_messages, state, session_messages):
         print("=" * 70)
         sys.exit(0)
 
+    api_sec_before = state.get("api_seconds", 0.0)
+    split_before = state.get("split_temp_calls", 0)
     data = post_chat_completion(payload, state=state)
+    state["last_turn_api_seconds"] = round(max(0.0, state.get("api_seconds", 0.0) - api_sec_before), 3)
+    state["last_turn_split_temp"] = state.get("split_temp_calls", 0) > split_before
 
     # providers can omit usage or send null; a zero here would disarm
     # compaction, so fall back to the local estimate of the full list until a
     # real count arrives. also distrust usage on error-finish turns: they have
     # carried stub counts (observed: 26.4k reported for a ~106k prompt).
-    est = est_messages_tokens(messages)
+    est = est_before_post
     finish = data["choices"][0].get("finish_reason")
     usage = data.get("usage")
     usage = usage if isinstance(usage, dict) else {}
@@ -1838,6 +2082,7 @@ def chat(messages, tools, new_messages, state, session_messages):
             state["last_post_tokens"] = reported
     else:
         state["last_post_tokens"] = est
+    state["peak_context_tokens"] = max(state.get("peak_context_tokens", 0), state["last_post_tokens"])
 
     return data
 
@@ -2433,9 +2678,9 @@ def safe_path(filename, write=False):
     if write:
         if not (_in_workspace(target) or _in_scratch(target)):
             raise ValueError("path '" + filename + "' resolves outside workspace and " + SCRATCH_DIR + ". Writes are restricted to the workspace or " + SCRATCH_DIR)
-        reserved = {os.path.realpath(os.path.join(WORKSPACE, "task_report", name)) for name in ("last_run.log", "stats.yaml", "todos.yaml")}
+        reserved = {os.path.realpath(os.path.join(WORKSPACE, "task_report", name)) for name in ("last_run.log", "stats.yaml", "todos.yaml", "session.jsonl")}
         if target in reserved:
-            raise ValueError("this file is harness-maintained; use todowrite for the task list")
+            raise ValueError("this file is harness-maintained; read it directly or use todowrite for the task list")
     return target
 
 
@@ -4660,7 +4905,7 @@ def make_system_prompt():
         "- Keep working while another tool call could produce evidence or concrete progress. A context warning is advisory, and a context summary is a handoff to fresh context where work continues. Stop when the task is done.\n"
         "- Every mid-task response must make at least one tool call, and should usually include short but descriptive text for the user. A text-only reply tells the harness you are done. Context summaries are the one exception: they must be text-only and are required before continuing work with more tool calls.\n"
         "- The harness sends `project.md` (optional) and `p.md` as the initial user prompt right after this system prompt; there's no need to re-read or edit them.\n"
-        "- If `previous_sessions/` exists, read the reports relevant to the task. The largest numbered `_run/` directory is the latest archived run, including failed runs without a report.\n"
+        "- If `previous_sessions/` exists, read the reports relevant to the task. The largest numbered `_run/` directory holds the latest archived run, including failed runs without a report. Each archived run also keeps a structured log in `session.jsonl` if you need exact commands, tool outputs, or earlier turns that `report.md` omitted.\n"
         # + prev_sessions_line
         # + infer_and_inbox_line
         + "- `NOTES.md` is working memory for your eyes only. Use it for documenting in your prefered style your findings that must survive a compaction / context sumary or into future sessions.\n"
@@ -4704,7 +4949,7 @@ def make_system_prompt():
         "\nResource budget: use ~"
         + str(MAX_STEPS_SUGGESTION)
         + " tool calls as a soft pacing guide; wall clock is the only hard limit. A status line showing context fill, tool call count, compaction count, elapsed minutes, and any live background processes is appended to tool results each turn. ctx is the percent of the "
-        + "{:,}".format(MAX_CONTEXT_LENGTH)
+        + "{:,}".format(_max_context_length())
         + "-token compaction threshold, not the model's maximum window.\n"
         "\n### Coding Guide\n"
         "Write R&D Python, and if you use another language, apply these rules in spirit.\n"
@@ -4779,7 +5024,8 @@ def _modified_workspace_files(initial_mtimes):
 
 def make_status_line(state, tool_calls_done, pending_tokens=0):
     projected = state["last_post_tokens"] + max(0, pending_tokens)
-    ctx_pct = int(100 * projected / MAX_CONTEXT_LENGTH) if MAX_CONTEXT_LENGTH else 0
+    max_ctx = _max_context_length()
+    ctx_pct = int(100 * projected / max_ctx) if max_ctx else 0
     line = "[status] ctx " + str(ctx_pct) + "% | tool calls " + str(tool_calls_done) + " | compact " + str(state["compaction_count"])
     elapsed = int((time.time() - RUN_START["t"]) / 60)
     line += " | " + str(elapsed) + "m"
@@ -4815,7 +5061,7 @@ def _session_totals(state, start_time, tool_calls_total=0, turns_total=0):
 
 
 def _format_progress_values(turns, calls, tok_m, mins):
-    return "~~ TT " + str(turns) + ", TC " + str(calls) + ", TK {:.1f}, TMin {:.1f} ~~".format(tok_m, mins)
+    return "~~ TT " + str(turns) + ", TC " + str(calls) + ", TK {:.2f}, TMin {:.1f} ~~".format(tok_m, mins)
 
 
 def format_progress_line(state, start_time, tool_calls_total=0, turns_total=0):
@@ -4870,14 +5116,34 @@ def write_stats(state, start_time, outcome="completed", tool_calls_total=0, turn
     cache_write_tok = state.get("cache_write_tokens_total")
     cost_usd = state.get("cost_usd")
     api_seconds = state.get("api_seconds", 0.0)
+    ctx_win = _effective_context_window()
+    max_ctx = _max_context_length()
+    peak_ctx = max(state.get("peak_context_tokens", 0), state.get("last_post_tokens", 0))
+    split_calls = state.get("split_temp_calls", 0)
+    split_p2_prompt = state.get("split_temp_p2_prompt", 0)
+    split_p2_cached = state.get("split_temp_p2_cached", 0)
     with open(stats_path, "w", encoding="utf-8") as f:
         f.write("TT_total_turns: " + str(turns) + "\n")
         f.write("TC_total_tool_calls: " + str(calls) + "\n")
-        f.write("TK_tokens_generated_M: " + "{:.1f}".format(tok_m) + "\n")
+        f.write("TK_tokens_generated_M: " + "{:.3f}".format(tok_m) + "\n")
         f.write("TMin_elapsed_minutes: " + "{:.1f}".format(elapsed_minutes) + "\n")
         f.write("\n")
+        eff_effort = _EFFORT_OVERRIDE or _cfg("effort", "high")
+        eff_temp = _GEN_TEMP_OVERRIDE if _GEN_TEMP_OVERRIDE is not None else _cfg("temperature")
+        eff_think_temp = _THINK_TEMP_OVERRIDE if _THINK_TEMP_OVERRIDE is not None else _cfg("thinking_temperature")
+        if eff_think_temp is None and eff_temp is not None:
+            eff_think_temp = eff_temp
         f.write("model_id: " + MODEL_ID + "\n")
+        f.write("served_model: " + _yaml_quote(_MODEL_STRING) + "\n")
         f.write("provider: " + _PROVIDER + "\n")
+        f.write("effort: " + str(eff_effort) + "\n")
+        if eff_temp is not None:
+            f.write("temperature: " + str(eff_temp) + "\n")
+        if eff_think_temp is not None:
+            f.write("thinking_temperature: " + str(eff_think_temp) + "\n")
+        if ctx_win is not None:
+            f.write("context_window: " + str(ctx_win) + "\n")
+        f.write("max_context_length: " + str(max_ctx) + "\n")
         f.write("outcome: " + outcome + "\n")
         f.write("finished_at: " + _yaml_quote(finished_at) + "\n")
         f.write("web_mode: " + web_mode_name + "\n")
@@ -4885,10 +5151,23 @@ def write_stats(state, start_time, outcome="completed", tool_calls_total=0, turn
             f.write("web_fallback_used: true\n")
         f.write("\n")
         f.write("compactions: " + str(state["compaction_count"]) + "\n")
+        f.write("peak_context_tokens: " + str(peak_ctx) + "\n")
         f.write("final_context_tokens: " + str(state["last_post_tokens"]) + "\n")
         f.write("api_attempts: " + str(state.get("api_attempts", 0)) + "\n")
         f.write("api_responses: " + str(state.get("api_responses", 0)) + "\n")
         f.write("api_seconds: " + "{:.1f}".format(api_seconds) + "\n")
+        if api_seconds > 0 and generated_tok > 0:
+            f.write("effective_tps: " + "{:.1f}".format(generated_tok / api_seconds) + "\n")
+        f.write("length_rescues: " + str(state.get("length_rescues", 0)) + "\n")
+        f.write("error_rescues: " + str(state.get("error_rescues", 0)) + "\n")
+        if state.get("empty_stop_rescues", 0) > 0:
+            f.write("empty_stop_rescues: " + str(state.get("empty_stop_rescues", 0)) + "\n")
+        f.write("report_rescues: " + str(state.get("report_rescues", 0)) + "\n")
+        f.write("pretrim_events: " + str(state.get("pretrim_events", 0)) + "\n")
+        if _PROVIDER == "local" or split_calls > 0:
+            f.write("split_temp_calls: " + str(split_calls) + "\n")
+        if split_p2_prompt > 0:
+            f.write("split_temp_p2_cache_pct: " + "{:.1f}".format(100.0 * split_p2_cached / split_p2_prompt) + "\n")
         if cost_usd is not None:
             f.write("cost_usd: " + _format_usd(cost_usd) + "\n")
         if vision_calls > 0:
@@ -4899,6 +5178,8 @@ def write_stats(state, start_time, outcome="completed", tool_calls_total=0, turn
         f.write("  generated: " + str(generated_tok) + "\n")
         if reasoning_tok is not None:
             f.write("  reasoning: " + str(reasoning_tok) + "\n")
+            if generated_tok > 0:
+                f.write("  reasoning_pct: " + "{:.1f}".format(100.0 * reasoning_tok / generated_tok) + "\n")
         f.write("  prompt: " + str(prompt_tok) + "\n")
         if cached_tok is not None:
             f.write("  cached: " + str(cached_tok) + "\n")
@@ -5127,11 +5408,11 @@ def wipe_task_report():
     shutil.rmtree(source, ignore_errors=True)
 
 
-def _handle_length_truncation(state, new_messages, length_rescues, had_tool_calls=False):
+def _handle_length_truncation(state, new_messages, length_rescues, had_tool_calls=False, dropped_empty=False):
     default_max = _cfg("max_tokens", DEFAULT_MAX_TOKENS)
     current_max = state.get("max_tokens_override", default_max)
     rescue_max = _cfg("rescue_max_tokens")
-    context_tag = " with partial tool_calls" if had_tool_calls else ""
+    context_tag = " with partial tool_calls" if had_tool_calls else (" (empty output omitted)" if dropped_empty else "")
     if rescue_max and rescue_max > current_max:
         state["max_tokens_override"] = rescue_max
         print(ts() + "  [warn] reply truncated at " + str(current_max) + " max_tokens" + context_tag + ", raising output limit to " + str(rescue_max))
@@ -5150,22 +5431,53 @@ def _handle_length_truncation(state, new_messages, length_rescues, had_tool_call
             "Any tool call error above came from truncation. Re-issue truncated calls cleanly; "
             "if a file is very large, write a skeleton with write first, then add the remaining sections with edit."
         )
+    elif dropped_empty:
+        action = (
+            "That reply spent the entire budget in reasoning without emitting text or tool calls, so it was dropped from history. "
+            "Keep your reasoning brief and issue a tool call or short reply now."
+        )
     else:
         action = (
             "Continue from where you left off; if you were issuing a tool call, re-issue it completely. "
             "If a file is very large, write a skeleton with write first, then add the remaining sections with edit."
         )
-    new_messages.append(
-        {
-            "role": "user",
-            "content": "[harness notice] Your previous reply was cut off by the output token limit. " + budget_note + action + escalation,
-        }
-    )
+    notice = "[harness notice] Your previous reply was cut off by the output token limit. " + budget_note + action + escalation
+    new_messages.append({"role": "user", "content": notice})
+    return notice
+
+
+def _extract_turn_usage(response, state):
+    usage = response.get("usage")
+    if not isinstance(usage, dict):
+        usage = {}
+    p_det = usage.get("prompt_tokens_details")
+    c_det = usage.get("completion_tokens_details")
+    out = {}
+    if type(usage.get("prompt_tokens")) is int:
+        out["prompt_tokens"] = usage["prompt_tokens"]
+    if type(usage.get("completion_tokens")) is int:
+        out["completion_tokens"] = usage["completion_tokens"]
+    if isinstance(c_det, dict) and type(c_det.get("reasoning_tokens")) is int:
+        out["reasoning_tokens"] = c_det["reasoning_tokens"]
+    if isinstance(p_det, dict) and type(p_det.get("cached_tokens")) is int:
+        out["cached_tokens"] = p_det["cached_tokens"]
+    if state.get("last_turn_api_seconds") is not None:
+        out["api_seconds"] = state["last_turn_api_seconds"]
+    if state.get("last_turn_split_temp"):
+        out["split_temp"] = True
+    return out or None
 
 
 def main():
     global ENABLE_PLAYWRIGHT, ENABLE_WEB_LITE, WEB_LITE
+    # Run immediate startup validations before archiving or creating task_report/
+    # so configuration, missing p.md, or local-server mismatches exit cleanly
+    # without leaving an empty directory in previous_sessions/.
     configure_api()
+    local_info = verify_local_server()
+    task_prompt = read_p()
+    project_text = read_project()
+
     RUN_START["t"] = time.time()
     RUN_OUTCOME["value"] = "exception"
     signal.signal(signal.SIGTERM, _signal_death)
@@ -5184,23 +5496,45 @@ def main():
         pass
 
     task_report_dir = os.path.join(WORKSPACE, "task_report")
-    if PREVIOUS_SESSIONS:
-        archive_previous_run()
-    else:
-        wipe_task_report()
+    if not DEBUG_PROMPTS:
+        if PREVIOUS_SESSIONS:
+            archive_previous_run()
+        else:
+            wipe_task_report()
 
     initial_mtimes = _snapshot_workspace_mtimes()
     start_time = time.time()
+    journal = None
 
-    try:
-        os.makedirs(task_report_dir, exist_ok=True)
-        _sidecar = open(os.path.join(task_report_dir, "last_run.log"), "a", encoding="utf-8", buffering=1)
-        sys.stdout = _TeeStream(sys.__stdout__, _sidecar)
-        sys.stderr = _TeeStream(sys.__stderr__, _sidecar)
-    except OSError as e:
-        print(ts() + "  [warn] sidecar log unavailable: " + str(e))
+    if not DEBUG_PROMPTS:
+        try:
+            os.makedirs(task_report_dir, exist_ok=True)
+            _sidecar = open(os.path.join(task_report_dir, "last_run.log"), "a", encoding="utf-8", buffering=1)
+            sys.stdout = _TeeStream(sys.__stdout__, _sidecar)
+            sys.stderr = _TeeStream(sys.__stderr__, _sidecar)
+        except OSError as e:
+            print(ts() + "  [warn] sidecar log unavailable: " + str(e))
+        journal = SessionJournal(os.path.join(task_report_dir, "session.jsonl"))
 
-    print(ts() + "Agent model: " + MODEL_ID + " (" + _PROVIDER + ") -> " + _MODEL_STRING, flush=True)
+    eff_effort = _EFFORT_OVERRIDE or _cfg("effort", "high")
+    eff_temp = _GEN_TEMP_OVERRIDE if _GEN_TEMP_OVERRIDE is not None else _cfg("temperature")
+    eff_think_temp = _THINK_TEMP_OVERRIDE if _THINK_TEMP_OVERRIDE is not None else _cfg("thinking_temperature")
+    if eff_think_temp is None and eff_temp is not None:
+        eff_think_temp = eff_temp
+    ctx_win = _effective_context_window()
+    max_ctx = _max_context_length()
+    eff_parts = ["effort=" + str(eff_effort)]
+    if eff_temp is not None:
+        eff_parts.append("temp=" + str(eff_temp))
+    if eff_think_temp is not None:
+        eff_parts.append("think_temp=" + str(eff_think_temp))
+    eff_parts.append("max_ctx=" + str(max_ctx))
+    if ctx_win is not None:
+        eff_parts.append("ctx_win=" + str(ctx_win))
+    print(ts() + "Agent model: " + MODEL_ID + " (" + _PROVIDER + ") -> " + _MODEL_STRING + " [" + " ".join(eff_parts) + "]", flush=True)
+    if local_info:
+        mml_note = " (max_model_len=" + str(local_info["max_model_len"]) + ")" if local_info.get("max_model_len") else ""
+        print(ts() + "  [local] verified via " + local_info["url"] + mml_note, flush=True)
     print(ts() + "  [harness] pid=" + str(os.getpid()) + " ppid=" + str(os.getppid()) + " pgid=" + str(os.getpgrp()) + " sid=" + str(os.getsid(0)) + " argv=" + " ".join(sys.argv), flush=True)
 
     mcp = start_mcp() if ENABLE_PLAYWRIGHT and not DEBUG_PROMPTS else None
@@ -5238,11 +5572,32 @@ def main():
         if why:
             print(ts() + "  [warn] vision helper unavailable (" + why + "); the agent is not told about it")
 
+    if journal is not None:
+        web_mode_name = "browse" if ENABLE_PLAYWRIGHT else ("web_lite" if ENABLE_WEB_LITE else "none")
+        prompt_preview, prompt_chars, _ = _journal_sanitize(task_prompt, max_chars=2000)
+        journal.emit(
+            "session",
+            {
+                "session_id": SESSION_ID,
+                "model_id": MODEL_ID,
+                "served_model": _MODEL_STRING,
+                "provider": _PROVIDER,
+                "effort": eff_effort,
+                "temperature": eff_temp,
+                "thinking_temperature": eff_think_temp,
+                "context_window": ctx_win,
+                "max_context_length": max_ctx,
+                "web_mode": web_mode_name,
+                "workspace": WORKSPACE,
+                "pid": os.getpid(),
+                "prompt_chars": prompt_chars,
+                "prompt_preview": prompt_preview,
+            },
+        )
+
     tools = make_tools()
     known_tool_names = set(t["function"]["name"] for t in tools) | set(_LEGACY_TOOL_ALIASES.keys())
 
-    task_prompt = read_p()
-    project_text = read_project()
     system_prompt = make_system_prompt()
     snapshot = get_state_of_system()
 
@@ -5264,6 +5619,8 @@ def main():
     last_seen_compactions = 0
     report_rescues = 0
     length_rescues = 0
+    consecutive_empty_length = 0
+    empty_stop_rescues = 0
     error_rescues = 0
 
     try:
@@ -5271,10 +5628,16 @@ def main():
             _maybe_hopoff_idle_browser(mcp)
             for notice in _collect_background_deliveries():
                 new_messages.append({"role": "user", "content": notice})
+                if journal is not None:
+                    n_text, n_chars, _ = _journal_sanitize(notice, max_chars=JOURNAL_RESULT_MAX_CHARS)
+                    journal.emit("notice", {"kind": "background", "chars": n_chars, "content": n_text})
             for inbox_notice in drain_user_inbox():
                 new_messages.append({"role": "user", "content": inbox_notice})
+                if journal is not None:
+                    n_text, n_chars, _ = _journal_sanitize(inbox_notice, max_chars=JOURNAL_TEXT_MAX_CHARS)
+                    journal.emit("notice", {"kind": "inbox", "chars": n_chars, "content": n_text})
 
-            response = chat(messages, tools, new_messages, state, session_messages)
+            response = chat(messages, tools, new_messages, state, session_messages, journal=journal)
             if state["compaction_count"] > last_seen_compactions:
                 last_seen_compactions = state["compaction_count"]
                 warned_precompact = False
@@ -5292,15 +5655,19 @@ def main():
             tool_calls = msg.get("tool_calls") or []
 
             if finish == "error" and not tool_calls:
+                state["error_rescues"] = state.get("error_rescues", 0) + 1
                 if error_rescues < MAX_ERROR_RESCUES:
                     error_rescues += 1
-                    print(ts() + "  [warn] provider reported finish_reason=error (rescue " + str(error_rescues) + "/" + str(MAX_ERROR_RESCUES) + "), retrying the turn")
+                    warn_msg = "provider reported finish_reason=error (rescue " + str(error_rescues) + "/" + str(MAX_ERROR_RESCUES) + "), retrying the turn"
+                    print(ts() + "  [warn] " + warn_msg)
+                    if journal is not None:
+                        journal.emit("notice", {"kind": "error_rescue", "chars": len(warn_msg), "content": warn_msg})
                     continue
                 raise RuntimeError("Provider repeatedly returned finish_reason=error after " + str(MAX_ERROR_RESCUES) + " retries; no tool calls were executed for these responses")
             error_rescues = 0
             turns_done += 1
-
-            new_messages.append(_normalize_assistant_message(msg))
+            if journal is not None:
+                journal.turn = turns_done
 
             if not tool_calls:
                 content = (msg.get("content") or "").strip()
@@ -5330,6 +5697,83 @@ def main():
                             msg["content"] = None
                             print(ts() + "  [warn] rescued " + str(len(tool_calls)) + " inline tool call(s) from content")
 
+            raw_content = msg.get("content")
+            has_visible = bool((raw_content or "").strip()) if isinstance(raw_content, str) else bool(raw_content)
+            raw_reasoning = msg.get("reasoning_content") if isinstance(msg.get("reasoning_content"), str) else (msg.get("reasoning") if isinstance(msg.get("reasoning"), str) else "")
+            turn_usage = _extract_turn_usage(response, state)
+
+            if not tool_calls and finish == "length" and not has_visible:
+                length_rescues += 1
+                state["length_rescues"] = length_rescues
+                consecutive_empty_length += 1
+                if journal is not None:
+                    journal.emit(
+                        "turn",
+                        {
+                            "finish_reason": finish,
+                            "chars": 0,
+                            "content": "",
+                            "reasoning_chars": len(raw_reasoning),
+                            "tool_call_count": 0,
+                            "usage": turn_usage,
+                            "omitted_from_history": True,
+                        },
+                    )
+                if consecutive_empty_length > MAX_LENGTH_RESCUES:
+                    RUN_OUTCOME["value"] = "length_loop"
+                    raise RuntimeError("Model hit the output token limit " + str(consecutive_empty_length) + " consecutive times with no visible output or tool calls")
+                notice_text = _handle_length_truncation(state, new_messages, length_rescues, had_tool_calls=False, dropped_empty=True)
+                if journal is not None:
+                    journal.emit("notice", {"kind": "length_rescue", "chars": len(notice_text), "content": notice_text})
+                print(format_progress_line(state, start_time, tool_calls_total=tool_calls_done, turns_total=turns_done), flush=True)
+                continue
+
+            if not tool_calls and finish != "length" and not has_visible and empty_stop_rescues < MAX_EMPTY_STOP_RESCUES:
+                empty_stop_rescues += 1
+                state["empty_stop_rescues"] = state.get("empty_stop_rescues", 0) + 1
+                print(ts() + "  [warn] model returned an empty reply (finish=" + str(finish) + ", rescue " + str(empty_stop_rescues) + "/" + str(MAX_EMPTY_STOP_RESCUES) + "), retrying")
+                notice_text = (
+                    "[harness notice] Your previous reply contained no text and no tool calls. "
+                    "Continue working with tool calls, or write a short final confirmation if task_report/report.md is complete."
+                )
+                new_messages.append({"role": "user", "content": notice_text})
+                if journal is not None:
+                    journal.emit(
+                        "turn",
+                        {
+                            "finish_reason": finish,
+                            "chars": 0,
+                            "content": "",
+                            "reasoning_chars": len(raw_reasoning),
+                            "tool_call_count": 0,
+                            "usage": turn_usage,
+                            "omitted_from_history": True,
+                        },
+                    )
+                    journal.emit("notice", {"kind": "empty_stop_rescue", "chars": len(notice_text), "content": notice_text})
+                print(format_progress_line(state, start_time, tool_calls_total=tool_calls_done, turns_total=turns_done), flush=True)
+                continue
+
+            if tool_calls or has_visible:
+                consecutive_empty_length = 0
+                empty_stop_rescues = 0
+
+            new_messages.append(_normalize_assistant_message(msg))
+            if journal is not None:
+                c_text, c_chars, c_trunc = _journal_sanitize(raw_content, max_chars=JOURNAL_TEXT_MAX_CHARS)
+                journal.emit(
+                    "turn",
+                    {
+                        "finish_reason": finish,
+                        "chars": c_chars,
+                        "truncated": c_trunc if c_trunc else None,
+                        "content": c_text,
+                        "reasoning_chars": len(raw_reasoning) if raw_reasoning else 0,
+                        "tool_call_count": len(tool_calls),
+                        "usage": turn_usage,
+                    },
+                )
+
             if tool_calls:
                 truncated_turn = finish == "length"
                 if not truncated_turn and "max_tokens_override" in state:
@@ -5338,9 +5782,34 @@ def main():
                 if rejected or any(error for _, _, _, error in prepared):
                     print(ts() + "  [invalid tool calls] raw=" + json.dumps(response, ensure_ascii=False), flush=True)
                 for tc_id, fn_name, fn_args, error in prepared:
+                    if journal is not None:
+                        args_text, args_chars, args_trunc = _journal_sanitize(fn_args, max_chars=JOURNAL_ARGS_MAX_CHARS)
+                        journal.emit(
+                            "tool_call",
+                            {
+                                "call_id": tc_id,
+                                "tool": fn_name,
+                                "args_chars": args_chars,
+                                "truncated": args_trunc if args_trunc else None,
+                                "args": args_text,
+                                "error": error,
+                            },
+                        )
                     tool_result = error if error else dispatch_tool(mcp, fn_name, fn_args)
                     if fn_name in state["edit_counts"] and isinstance(tool_result, str) and not tool_result.startswith("Error"):
                         state["edit_counts"][fn_name] += 1
+                    if journal is not None:
+                        res_text, res_chars, res_trunc = _journal_sanitize(tool_result, max_chars=JOURNAL_RESULT_MAX_CHARS)
+                        journal.emit(
+                            "tool_result",
+                            {
+                                "call_id": tc_id,
+                                "tool": fn_name,
+                                "chars": res_chars,
+                                "truncated": res_trunc,
+                                "content": res_text,
+                            },
+                        )
                     new_messages.append(
                         {
                             "role": "tool",
@@ -5351,12 +5820,21 @@ def main():
                     tool_calls_done += 1
 
                 if rejected:
-                    new_messages.append({"role": "user", "content": "[harness notice] Invalid tool calls: " + "; ".join(rejected) + ". Re-issue complete calls using the offered schemas."})
+                    rej_notice = "[harness notice] Invalid tool calls: " + "; ".join(rejected) + ". Re-issue complete calls using the offered schemas."
+                    new_messages.append({"role": "user", "content": rej_notice})
+                    if journal is not None:
+                        journal.emit("notice", {"kind": "invalid_tool_calls", "chars": len(rej_notice), "content": rej_notice})
                 if truncated_turn:
                     length_rescues += 1
-                    _handle_length_truncation(state, new_messages, length_rescues, had_tool_calls=True)
+                    state["length_rescues"] = length_rescues
+                    notice_text = _handle_length_truncation(state, new_messages, length_rescues, had_tool_calls=True)
+                    if journal is not None:
+                        journal.emit("notice", {"kind": "length_rescue", "chars": len(notice_text), "content": notice_text})
                 for inbox_notice in drain_user_inbox():
                     new_messages.append({"role": "user", "content": inbox_notice})
+                    if journal is not None:
+                        n_text, n_chars, _ = _journal_sanitize(inbox_notice, max_chars=JOURNAL_TEXT_MAX_CHARS)
+                        journal.emit("notice", {"kind": "inbox", "chars": n_chars, "content": n_text})
 
                 pending_tokens = est_messages_tokens(new_messages)
                 status = make_status_line(state, tool_calls_done, pending_tokens=pending_tokens)
@@ -5367,7 +5845,8 @@ def main():
 
                 print(format_progress_line(state, start_time, tool_calls_total=tool_calls_done, turns_total=turns_done), flush=True)
                 projected_tokens = state["last_post_tokens"] + est_messages_tokens(new_messages)
-                ctx_frac = (projected_tokens / MAX_CONTEXT_LENGTH) if MAX_CONTEXT_LENGTH else 0.0
+                cur_max_ctx = _max_context_length()
+                ctx_frac = (projected_tokens / cur_max_ctx) if cur_max_ctx else 0.0
 
                 if ctx_frac < 0.5:
                     warned_precompact = False
@@ -5379,20 +5858,23 @@ def main():
                         state["allow_precompact_grace"] = True
                         compaction_grace_used = True
                     print("-- PRE-COMPACTION WARNING ---", flush=True)
-                    new_messages.append(
-                        {
-                            "role": "user",
-                            "content": "[harness notice] Context is " + "{:.0f}".format(ctx_frac * 100) + "% full, so the harness will need a context summary soon. "
-                            "If you are close to finishing, now is a good time to write task_report/report.md and finish: you can complete the task without a summary. "
-                            "If you have more work to do, keep going, save details to NOTES.md or other files, and be ready to write your context summary in about five turns.",
-                        }
+                    precompact_notice = (
+                        "[harness notice] Context is " + "{:.0f}".format(ctx_frac * 100) + "% full, so the harness will need a context summary soon. "
+                        "If you are close to finishing, now is a good time to write task_report/report.md and finish: you can complete the task without a summary. "
+                        "If you have more work to do, keep going, save details to NOTES.md or other files, and be ready to write your context summary in about five turns."
                     )
+                    new_messages.append({"role": "user", "content": precompact_notice})
+                    if journal is not None:
+                        journal.emit("notice", {"kind": "precompact_warning", "chars": len(precompact_notice), "content": precompact_notice})
 
                 continue
 
             if finish == "length":
                 length_rescues += 1
-                _handle_length_truncation(state, new_messages, length_rescues, had_tool_calls=False)
+                state["length_rescues"] = length_rescues
+                notice_text = _handle_length_truncation(state, new_messages, length_rescues, had_tool_calls=False)
+                if journal is not None:
+                    journal.emit("notice", {"kind": "length_rescue", "chars": len(notice_text), "content": notice_text})
                 print(format_progress_line(state, start_time, tool_calls_total=tool_calls_done, turns_total=turns_done), flush=True)
                 continue
 
@@ -5405,9 +5887,19 @@ def main():
                             e["proc"].wait(timeout=min(GUARD_WAIT_SECONDS, 1.0 if LIVE_INBOX else GUARD_WAIT_SECONDS))
                         except subprocess.TimeoutExpired:
                             pass
-            deliveries = _collect_background_deliveries() + drain_user_inbox()
-            if deliveries:
-                new_messages.extend({"role": "user", "content": notice} for notice in deliveries)
+            bg_deliveries = _collect_background_deliveries()
+            in_deliveries = drain_user_inbox()
+            if bg_deliveries or in_deliveries:
+                for notice in bg_deliveries:
+                    new_messages.append({"role": "user", "content": notice})
+                    if journal is not None:
+                        n_text, n_chars, _ = _journal_sanitize(notice, max_chars=JOURNAL_RESULT_MAX_CHARS)
+                        journal.emit("notice", {"kind": "background", "chars": n_chars, "content": n_text})
+                for notice in in_deliveries:
+                    new_messages.append({"role": "user", "content": notice})
+                    if journal is not None:
+                        n_text, n_chars, _ = _journal_sanitize(notice, max_chars=JOURNAL_TEXT_MAX_CHARS)
+                        journal.emit("notice", {"kind": "inbox", "chars": n_chars, "content": n_text})
                 print(format_progress_line(state, start_time, tool_calls_total=tool_calls_done, turns_total=turns_done), flush=True)
                 continue
 
@@ -5419,13 +5911,12 @@ def main():
             if report_size < 100:
                 if report_rescues < MAX_REPORT_RESCUES:
                     report_rescues += 1
+                    state["report_rescues"] = report_rescues
                     print(ts() + "  [warn] model stopped without adequate task_report/report.md (" + str(report_size) + " bytes) - rescue " + str(report_rescues) + "/" + str(MAX_REPORT_RESCUES))
-                    new_messages.append(
-                        {
-                            "role": "user",
-                            "content": "[harness notice] You ended your turn but task_report/report.md is missing or too short. If the task is finished, use write to create it now, following the Task Report guidance in the system prompt, then reply with a short confirmation. Otherwise keep working with tool calls.",
-                        }
-                    )
+                    rep_notice = "[harness notice] You ended your turn but task_report/report.md is missing or too short. If the task is finished, use write to create it now, following the Task Report guidance in the system prompt, then reply with a short confirmation. Otherwise keep working with tool calls."
+                    new_messages.append({"role": "user", "content": rep_notice})
+                    if journal is not None:
+                        journal.emit("notice", {"kind": "report_rescue", "chars": len(rep_notice), "content": rep_notice})
                     print(format_progress_line(state, start_time, tool_calls_total=tool_calls_done, turns_total=turns_done), flush=True)
                     continue
                 write_stub_report(report_path, msg.get("content"), report_rescues)
@@ -5437,10 +5928,27 @@ def main():
             break
 
     finally:
-        try:
-            write_stats(state, start_time, outcome=RUN_OUTCOME["value"], tool_calls_total=tool_calls_done, turns_total=turns_done, initial_mtimes=initial_mtimes)
-        except Exception as e:
-            print(ts() + "[warn] failed to write stats: " + str(e))
+        if not DEBUG_PROMPTS:
+            try:
+                write_stats(state, start_time, outcome=RUN_OUTCOME["value"], tool_calls_total=tool_calls_done, turns_total=turns_done, initial_mtimes=initial_mtimes)
+            except Exception as e:
+                print(ts() + "[warn] failed to write stats: " + str(e))
+            if journal is not None:
+                _, _, _, elapsed_min = _session_totals(state, start_time, tool_calls_total=tool_calls_done, turns_total=turns_done)
+                journal.emit(
+                    "outcome",
+                    {
+                        "outcome": RUN_OUTCOME["value"],
+                        "turns": turns_done,
+                        "tool_calls": tool_calls_done,
+                        "compactions": state.get("compaction_count", 0),
+                        "elapsed_minutes": round(elapsed_min, 2),
+                        "tokens_generated": state.get("generated_tokens_total", 0),
+                        "peak_context_tokens": max(state.get("peak_context_tokens", 0), state.get("last_post_tokens", 0)),
+                        "files_modified": _modified_workspace_files(initial_mtimes),
+                    },
+                )
+                journal.close()
         for h in list(PROCS.keys()):
             try:
                 entry = PROCS[h]
@@ -5473,12 +5981,13 @@ def main():
         except Exception:
             pass
 
-        report_path = os.path.join(WORKSPACE, "task_report", "report.md")
-        if os.path.isfile(report_path):
-            try:
-                reformat_file(path=report_path, output=None, inplace=True, width=100, nobackup=True)
-            except Exception:
-                pass
+        if not DEBUG_PROMPTS:
+            report_path = os.path.join(WORKSPACE, "task_report", "report.md")
+            if os.path.isfile(report_path):
+                try:
+                    reformat_file(path=report_path, output=None, inplace=True, width=100, nobackup=True)
+                except Exception:
+                    pass
 
 
 if __name__ == "__main__":
