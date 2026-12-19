@@ -86,21 +86,12 @@ MODEL_REGISTRY = {
     "or-terra56": {"provider": "openrouter", "model": "openai/gpt-5.6-terra", "endpoint": "azure"},
     "or-terra61": {"provider": "openrouter", "model": "openai/gpt-6.1-terra", "endpoint": "azure"},
     "qwen4-ablit": {"provider": "local", "model": "Qwen4-35B-A3B:abliterated"},
-    "qwen4-h11": {"provider": "local", "model": "Qwen4-35B-A3B", "effort": "high", "thinking_temperature": 1.0, "temperature": 1.0},
-    "qwen4-h17": {"provider": "local", "model": "Qwen4-35B-A3B", "effort": "high", "thinking_temperature": 1.0, "temperature": 0.7},
-    "qwen4-h71": {"provider": "local", "model": "Qwen4-35B-A3B", "effort": "high", "thinking_temperature": 0.7, "temperature": 1.0},
-    "qwen4-h77": {"provider": "local", "model": "Qwen4-35B-A3B", "effort": "high", "thinking_temperature": 0.7, "temperature": 0.7},
-    "qwen4-l11": {"provider": "local", "model": "Qwen4-35B-A3B", "effort": "low", "thinking_temperature": 1.0, "temperature": 1.0},
-    "qwen4-l17": {"provider": "local", "model": "Qwen4-35B-A3B", "effort": "low", "thinking_temperature": 1.0, "temperature": 0.7},
-    "qwen4-l71": {"provider": "local", "model": "Qwen4-35B-A3B", "effort": "low", "thinking_temperature": 0.7, "temperature": 1.0},
-    "qwen4-l77": {"provider": "local", "model": "Qwen4-35B-A3B", "effort": "low", "thinking_temperature": 0.7, "temperature": 0.7},
-    "qwen4-x11": {"provider": "local", "model": "Qwen4-35B-A3B", "effort": "xhigh", "thinking_temperature": 1.0, "temperature": 1.0},
-    "qwen4-x17": {"provider": "local", "model": "Qwen4-35B-A3B", "effort": "xhigh", "thinking_temperature": 1.0, "temperature": 0.7},
-    "qwen4-x71": {"provider": "local", "model": "Qwen4-35B-A3B", "effort": "xhigh", "thinking_temperature": 0.7, "temperature": 1.0},
-    "qwen4-x77": {"provider": "local", "model": "Qwen4-35B-A3B", "effort": "xhigh", "thinking_temperature": 0.7, "temperature": 0.7},
-    # duplicated for testing
-    "qwen4-h111hk": {"provider": "local", "model": "Qwen4-35B-A3B", "effort": "high", "thinking_temperature": 1.0, "temperature": 1.0},
-    "qwen4-h112hk": {"provider": "local", "model": "Qwen4-35B-A3B", "effort": "high", "thinking_temperature": 1.0, "temperature": 1.0},
+    #
+    "qwen4-high": {"provider": "local", "model": "Qwen4-35B-A3B", "effort": "high"},
+    "qwen4-low": {"provider": "local", "model": "Qwen4-35B-A3B", "effort": "low"},
+    "or-glimmer15d": {"provider": "openrouter", "model": "meta/muse-glimmer-1.5", "endpoint": "deepinfra/fp4"},
+    "or-glimmer15i": {"provider": "openrouter", "model": "meta/muse-glimmer-1.5", "endpoint": "inworld"},
+    "or-mistral5n": {"provider": "openrouter", "model": "mistralai/mistral-5-nano", "endpoint": "mistral/zdr"},
 }
 
 
@@ -184,7 +175,7 @@ OPENCODE_MODE = _parse_bool_env("PQ_OPENCODE", "0")
 BROWSE_ASSIST = _parse_bool_env("PQ_BROWSE_ASSIST", "0")
 PREVIOUS_SESSIONS = _parse_bool_env("PQ_PREVIOUS_SESSIONS", "1")
 LIVE_INBOX = _parse_bool_env("PQ_LIVE_INBOX", "0")
-DEBUG_PROMPTS = _parse_bool_env("DEBUG_PROMPTS", "0")
+DEBUG_PROMPTS = _parse_bool_env("PQ_DEBUG_PROMPTS", "0")
 
 OPENCODE_VERSION = "2.2.5"
 OPENCODE_CHANNEL = "prod"
@@ -264,24 +255,10 @@ def _parse_float_env(name):
     return val
 
 
-def _parse_int_env(name, min_val=None):
-    raw = os.environ.get(name)
-    if raw is None or not str(raw).strip():
-        return None
-    try:
-        val = int(str(raw).strip())
-    except ValueError:
-        sys.exit("Error: " + name + " must be an integer (got '" + str(raw) + "').")
-    if min_val is not None and val < min_val:
-        sys.exit("Error: " + name + " must be at least " + str(min_val) + " (got " + str(val) + ").")
-    return val
-
-
 _MODEL_STRING = os.environ.get("PQ_LOCAL_MODEL") if (_PROVIDER == "local" and os.environ.get("PQ_LOCAL_MODEL")) else str(_cfg("model"))
 _THINK_TEMP_OVERRIDE = _parse_float_env("PQ_THINK_TEMP")
 _GEN_TEMP_OVERRIDE = _parse_float_env("PQ_GEN_TEMP")
 _EFFORT_OVERRIDE = (os.environ.get("PQ_REASONING_EFFORT") or "").strip() or None
-_MAX_CONTEXT_OVERRIDE = _parse_int_env("PQ_MAX_CONTEXT_LENGTH", min_val=16384)
 _SERVED_CONTEXT_WINDOW = None
 
 
@@ -294,15 +271,6 @@ def _effective_context_window():
     if type(_SERVED_CONTEXT_WINDOW) is int and _SERVED_CONTEXT_WINDOW > 0:
         return _SERVED_CONTEXT_WINDOW
     return None
-
-
-def _max_context_length():
-    if _MAX_CONTEXT_OVERRIDE is not None:
-        return _MAX_CONTEXT_OVERRIDE
-    val = _cfg("max_context_length")
-    if type(val) is int and val > 0:
-        return val
-    return MAX_CONTEXT_LENGTH
 
 
 def _clamp_max_tokens(requested, prompt_tokens):
@@ -412,11 +380,17 @@ LITE_FALLBACK = {"tried": False}
 # the only hard limit.
 MAX_STEPS_SUGGESTION = 175
 
-# Warn once per fill cycle at 90% of MAX_CONTEXT_LENGTH (~15,000 tokens / ~5
-# tool calls remaining) so the model can flush notes to NOTES.md or finish
-# task_report/report.md before compaction.
+# Warn once per fill cycle at 90% of MAX_CONTEXT_LENGTH (~18,000 tokens
+# remaining) so the model documents key findings to NOTES.md or workspace
+# files before compaction.
 CTX_PRECOMPACT_FRACTION = 0.90
-MAX_CONTEXT_LENGTH = 150000
+MAX_CONTEXT_LENGTH = 180000
+
+# Encourage parallel tool-call batching after several consecutive single-call
+# turns on batchable work tools, with a cooldown so sequential phases are not nagged.
+BATCH_NUDGE_STREAK = 4
+BATCH_NUDGE_COOLDOWN = 12
+_BATCHABLE_TOOLS = frozenset(("read", "edit", "write", "bash", "websearch", "webfetch", "web_read", "start_process"))
 
 MAX_PLAYWRIGHT_RESULT_TOKENS = 5000
 MAX_FILE_READ_TOKENS = 32000
@@ -1151,26 +1125,6 @@ class SessionJournal:
             self._fp = None
 
 
-def _repair_tool_call(tc, tc_id):
-    # a failed-dispatch tool call stays in the history and its broken arguments
-    # string would round-trip to the provider, which can 400 the next POST
-    # permanently ("Invalid function arguments"; post_with_retry does not retry
-    # 4xx). repair the stored copy in place; the corrective tool result already
-    # told the model to re-issue, so empty arguments lose nothing.
-    # Gemini 3.x: the thought_signature is bound to the original functionCall,
-    # so this rewrite can itself trigger a "Corrupted thought signature" 400;
-    # handled reactively by _drop_current_turn.
-    if not isinstance(tc, dict):
-        return
-    fn = tc.get("function")
-    if isinstance(fn, dict):
-        fn["arguments"] = "{}"
-    tc["id"] = tc_id
-    tc["type"] = "function"
-    if _PROVIDER == "google":
-        tc["extra_content"] = {"google": {"thought_signature": "skip_thought_signature_validator"}}
-
-
 def _sanitize_tool_calls(messages):
     # defense in depth for round-trip poison that dispatch-time repair misses:
     # fix what can be fixed in place, drop what cannot (plus its paired tool
@@ -1824,7 +1778,7 @@ def _pretrim_for_compaction(history, compaction_max_tok, state=None, known_promp
     if win:
         token_budget = max(16384, win - compaction_max_tok - 4096)
     else:
-        token_budget = int(_max_context_length() * 1.05)
+        token_budget = int(MAX_CONTEXT_LENGTH * 1.05)
     total = max(est_messages_tokens(history), int(known_prompt_tokens or 0))
     if total <= token_budget:
         return False
@@ -1863,7 +1817,7 @@ def chat(messages, tools, new_messages, state, session_messages, journal=None):
     _wrap_new_tool_results(new_messages)
     new_prompt_tokens = est_messages_tokens(new_messages)
     pre_prompt_total_context = state["last_post_tokens"] + new_prompt_tokens
-    max_ctx = _max_context_length()
+    max_ctx = MAX_CONTEXT_LENGTH
     hard_cap = int(max_ctx * 1.18)
     win = _effective_context_window()
     if win:
@@ -1873,7 +1827,7 @@ def chat(messages, tools, new_messages, state, session_messages, journal=None):
     if pre_prompt_total_context > max_ctx and state.get("allow_precompact_grace") and pre_prompt_total_context <= hard_cap:
         state["allow_precompact_grace"] = False
         use_grace = True
-        print(ts() + "  [compaction] granting 1-turn grace pass at " + str(pre_prompt_total_context) + " tokens so model can save NOTES.md/report.md")
+        print(ts() + "  [compaction] granting 1-turn grace pass at " + str(pre_prompt_total_context) + " tokens so model can save NOTES.md")
 
     compacted_this_turn = False
     if pre_prompt_total_context > max_ctx and not use_grace:
@@ -2043,9 +1997,9 @@ def chat(messages, tools, new_messages, state, session_messages, journal=None):
             f.write("----------===-----------\n" + "----------===-----------\n".join(sections) + "----------===-----------\n")
         print()
         print("=" * 70)
-        print("DEBUG_PROMPTS: prompts written to", dump_path)
+        print("PQ_DEBUG_PROMPTS: prompts written to", dump_path)
         print("Nothing was sent to the LLM.")
-        print("Set DEBUG_PROMPTS=0 for normal operation.")
+        print("Set PQ_DEBUG_PROMPTS=0 for normal operation.")
         print("=" * 70)
         sys.exit(0)
 
@@ -2567,7 +2521,9 @@ def _format_challenge_text(detail, rec="continue", url_label="the page"):
                 + " }) and re-read the page."
             )
         else:
-            line += ": interactive challenge on an unattended run (PQ_BROWSE_ASSIST=0). Do not call handoff(); try an open API, plain HTTP, or another source, or record the block in task_report/report.md."
+            line += (
+                ": interactive challenge on an unattended run (PQ_BROWSE_ASSIST=0). Do not call handoff(); try an open API, plain HTTP, or another source, or note the block as an unresolved finding."
+            )
     else:
         line += ": non-interactive, usually clears itself. Repeat the read once if the content is missing."
     return line
@@ -4227,24 +4183,17 @@ def tool_web_fetch(mcp, url):
 
 # tool dispatcher
 
-_LEGACY_TOOL_ALIASES = {
-    "web_search": "websearch",
-    "web_fetch": "webfetch",
-    "todo_write": "todowrite",
-}
-
 
 def dispatch_tool(mcp, name, arguments):
-    canonical = _LEGACY_TOOL_ALIASES.get(name, name)
-    TOOL_STATS["counts"][canonical] = TOOL_STATS["counts"].get(canonical, 0) + 1
+    TOOL_STATS["counts"][name] = TOOL_STATS["counts"].get(name, 0) + 1
     try:
         print(ts() + "  [exec] " + name + " " + json.dumps(arguments)[:300], flush=True)
-        res = _dispatch_tool_inner(mcp, canonical, arguments)
+        res = _dispatch_tool_inner(mcp, name, arguments)
         if isinstance(res, str) and (res.startswith("Error:") or res.startswith("Unknown tool:")):
-            TOOL_STATS["errors"][canonical] = TOOL_STATS["errors"].get(canonical, 0) + 1
+            TOOL_STATS["errors"][name] = TOOL_STATS["errors"].get(name, 0) + 1
         return res
     except Exception as e:
-        TOOL_STATS["errors"][canonical] = TOOL_STATS["errors"].get(canonical, 0) + 1
+        TOOL_STATS["errors"][name] = TOOL_STATS["errors"].get(name, 0) + 1
         print(ts() + "  [tool call] " + name + ": UNHANDLED ERROR " + type(e).__name__ + ": " + str(e)[:200])
         return "Error: " + type(e).__name__ + ": " + str(e)[:500] + ". This is an unhandled error that must be worked around and noted in the task report."
 
@@ -4877,21 +4826,6 @@ def make_system_prompt():
             + intro_tools
             + ". Be curious, energetic, and comfortable acting on your own in this environment: infer the task from the initial user prompt and workspace context including any `previous_sessions/`, then complete the task faithfully. Always write in clear and direct language appropriate to the context. The guides below govern the whole session.\n"
         )
-    prev_sessions_line = ""
-    if PREVIOUS_SESSIONS:
-        prev_sessions_line = "- If `previous_sessions/` exists, read the reports relevant to the task. The largest numbered `_run/` directory is the latest archived run, including failed runs without a report. Read reports there to resolve relative artifact links; numbered `_report.md` paths also support older archives.\n"
-    if LIVE_INBOX:
-        infer_and_inbox_line = (
-            "- Infer the task from the initial prompt"
-            + (", any `previous_sessions/` reports," if PREVIOUS_SESSIONS else "")
-            + " and the workspace. Live user messages can also arrive mid-run marked `[user message received mid-run, delivered by the harness]`. When you must wait for a human reply, approval, or verification code after contacting the user through the project's messaging skill, wait with a plain `sleep N` command in `bash` (for example `sleep 300`); the harness wakes plain `sleep` calls within half a second as soon as a new inbox message arrives, and yields other foreground commands to background jobs.\n"
-        )
-    else:
-        infer_and_inbox_line = (
-            "- Infer the task from the initial prompt"
-            + (", any `previous_sessions/` reports," if PREVIOUS_SESSIONS else "")
-            + " and the workspace. There is no way to ask the user mid-run, so note genuine uncertainties in the task report.\n"
-        )
     ws_example = os.path.join(WORKSPACE, "analysis.py")
     harness_entry = os.path.join(AGENT_DIR, "agent.py")
     reply_max_tokens = _cfg("max_tokens", DEFAULT_MAX_TOKENS)
@@ -4906,12 +4840,11 @@ def make_system_prompt():
         "- Every mid-task response must make at least one tool call, and should usually include short but descriptive text for the user. A text-only reply tells the harness you are done. Context summaries are the one exception: they must be text-only and are required before continuing work with more tool calls.\n"
         "- The harness sends `project.md` (optional) and `p.md` as the initial user prompt right after this system prompt; there's no need to re-read or edit them.\n"
         "- If `previous_sessions/` exists, read the reports relevant to the task. The largest numbered `_run/` directory holds the latest archived run, including failed runs without a report. Each archived run also keeps a structured log in `session.jsonl` if you need exact commands, tool outputs, or earlier turns that `report.md` omitted.\n"
-        # + prev_sessions_line
-        # + infer_and_inbox_line
-        + "- `NOTES.md` is working memory for your eyes only. Use it for documenting in your prefered style your findings that must survive a compaction / context sumary or into future sessions.\n"
+        "- `NOTES.md` is working memory for your eyes only. Use it for documenting in your prefered style your findings that must survive a compaction / context sumary or into future sessions.\n"
         "\n### Tool Guide\n"
         "- Use only the tools offered in this session.\n"
         "- Use the exact tool names and JSON fields in the supplied schemas. Do not wrap tool calls in XML such as <tool_call>, and do not send fields the schema does not list.\n"
+        "- Batch independent tool calls in a single turn whenever the targets are already known (for example, reading multiple files or line ranges, running independent read-only checks, or editing unrelated files). Keep calls sequential when one call depends on another's output, and never guess unverified paths just to fill a batch.\n"
         "- File and directory paths may be workspace-relative (e.g. 'analysis.py', 'src/main.py') or absolute under the current workspace root (`"
         + WORKSPACE
         + "`, e.g. '"
@@ -4949,7 +4882,7 @@ def make_system_prompt():
         "\nResource budget: use ~"
         + str(MAX_STEPS_SUGGESTION)
         + " tool calls as a soft pacing guide; wall clock is the only hard limit. A status line showing context fill, tool call count, compaction count, elapsed minutes, and any live background processes is appended to tool results each turn. ctx is the percent of the "
-        + "{:,}".format(_max_context_length())
+        + "{:,}".format(MAX_CONTEXT_LENGTH)
         + "-token compaction threshold, not the model's maximum window.\n"
         "\n### Coding Guide\n"
         "Write R&D Python, and if you use another language, apply these rules in spirit.\n"
@@ -4978,7 +4911,7 @@ def make_system_prompt():
         "- Use paragraphs for connected explanation, and lists or tables for parallel items, numbers, or comparisons. Do not turn every explanation into bold-lead-in bullets.\n"
         "- Cut repetition, self-congratulation, and claims about the text's clarity or usefulness. Do not perform a persona or invent stakes (staged intimacy, defiance, wonder, urgency).\n"
         "\n### Task Report Guide\n"
-        "When the task is done, write `task_report/report.md` in clear, direct language. The report is your main communication with the user and your context for future sessions. Bring the user up to speed quickly, and record facts that remain useful in future sessions. Use clear headings, tables, and short paragraphs so the rendered report is easy to scan.\n"
+        "Writing `task_report/report.md` is always your final action after all other work, edits, and verification are complete (never before). Write it in clear, direct language. The report is your main communication with the user and your context for future sessions. Bring the user up to speed quickly, and record facts that remain useful in future sessions. Use clear headings, tables, and short paragraphs so the rendered report is easy to scan.\n"
         "Task report template:\n"
         "- **Responses to user:** Lead with answers to user questions, especially anything the user asks for in the task report. Put responses elsewhere only when directed. Omit this section when no response or question answer was requested.\n"
         "- **User Prompt:** A short restatement of the user's initial prompt (p.md), confirming the goal and constraints as you understood them.\n"
@@ -5024,8 +4957,7 @@ def _modified_workspace_files(initial_mtimes):
 
 def make_status_line(state, tool_calls_done, pending_tokens=0):
     projected = state["last_post_tokens"] + max(0, pending_tokens)
-    max_ctx = _max_context_length()
-    ctx_pct = int(100 * projected / max_ctx) if max_ctx else 0
+    ctx_pct = int(100 * projected / MAX_CONTEXT_LENGTH) if MAX_CONTEXT_LENGTH else 0
     line = "[status] ctx " + str(ctx_pct) + "% | tool calls " + str(tool_calls_done) + " | compact " + str(state["compaction_count"])
     elapsed = int((time.time() - RUN_START["t"]) / 60)
     line += " | " + str(elapsed) + "m"
@@ -5057,16 +4989,21 @@ def _session_totals(state, start_time, tool_calls_total=0, turns_total=0):
     elapsed_minutes = max(0.0, (time.time() - start_time) / 60.0)
     generated_tokens = state.get("generated_tokens_total", 0)
     tokens_generated_m = generated_tokens / 1_000_000.0
-    return turns_total, tool_calls_total, tokens_generated_m, elapsed_minutes
+    reasoning_tokens = state.get("reasoning_tokens_total")
+    th_pct = (100.0 * reasoning_tokens / generated_tokens) if (reasoning_tokens is not None and generated_tokens > 0) else 0.0
+    prompt_tokens = state.get("prompt_tokens_total", 0)
+    cached_tokens = state.get("cached_tokens_total")
+    ch_pct = (100.0 * cached_tokens / prompt_tokens) if (cached_tokens is not None and prompt_tokens > 0) else 0.0
+    return turns_total, tool_calls_total, tokens_generated_m, elapsed_minutes, th_pct, ch_pct
 
 
-def _format_progress_values(turns, calls, tok_m, mins):
-    return "~~ TT " + str(turns) + ", TC " + str(calls) + ", TK {:.2f}, TMin {:.1f} ~~".format(tok_m, mins)
+def _format_progress_values(turns, calls, tok_m, mins, th_pct=0.0, ch_pct=0.0):
+    return "~~ TT " + str(turns) + ", TC " + str(calls) + ", TK {:.2f}, TMin {:.1f}, TH {:.1f}%, CH {:.1f}% ~~".format(tok_m, mins, th_pct, ch_pct)
 
 
 def format_progress_line(state, start_time, tool_calls_total=0, turns_total=0):
-    turns, calls, tok_m, mins = _session_totals(state, start_time, tool_calls_total=tool_calls_total, turns_total=turns_total)
-    return _format_progress_values(turns, calls, tok_m, mins)
+    turns, calls, tok_m, mins, th_pct, ch_pct = _session_totals(state, start_time, tool_calls_total=tool_calls_total, turns_total=turns_total)
+    return _format_progress_values(turns, calls, tok_m, mins, th_pct, ch_pct)
 
 
 def _vision_run_stats():
@@ -5095,7 +5032,7 @@ def _vision_run_stats():
 
 
 def write_stats(state, start_time, outcome="completed", tool_calls_total=0, turns_total=0, initial_mtimes=None):
-    turns, calls, tok_m, elapsed_minutes = _session_totals(state, start_time, tool_calls_total=tool_calls_total, turns_total=turns_total)
+    turns, calls, tok_m, elapsed_minutes, th_pct, ch_pct = _session_totals(state, start_time, tool_calls_total=tool_calls_total, turns_total=turns_total)
     finished_at = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     if ENABLE_PLAYWRIGHT:
         web_mode_name = "browse"
@@ -5117,7 +5054,7 @@ def write_stats(state, start_time, outcome="completed", tool_calls_total=0, turn
     cost_usd = state.get("cost_usd")
     api_seconds = state.get("api_seconds", 0.0)
     ctx_win = _effective_context_window()
-    max_ctx = _max_context_length()
+    max_ctx = MAX_CONTEXT_LENGTH
     peak_ctx = max(state.get("peak_context_tokens", 0), state.get("last_post_tokens", 0))
     split_calls = state.get("split_temp_calls", 0)
     split_p2_prompt = state.get("split_temp_p2_prompt", 0)
@@ -5207,7 +5144,7 @@ def write_stats(state, start_time, outcome="completed", tool_calls_total=0, turn
     total_edits = ec["write"] + ec["edit"]
     if total_edits > 0:
         print(ts() + "Edit methods used: write=" + str(ec["write"]) + " edit=" + str(ec["edit"]) + " (total=" + str(total_edits) + ")")
-    print(_format_progress_values(turns, calls, tok_m, elapsed_minutes), flush=True)
+    print(_format_progress_values(turns, calls, tok_m, elapsed_minutes, th_pct, ch_pct), flush=True)
     print(ts() + "Stats written to task_report/stats.yaml")
 
 
@@ -5293,11 +5230,9 @@ def prepare_tool_calls(msg, tools):
                 raise ValueError("arguments must decode to an object of named parameters")
         except (ValueError, TypeError) as exc:
             error = str(exc)
-            _repair_tool_call(tc, tc_id)
         else:
-            canonical = _LEGACY_TOOL_ALIASES.get(name, name)
-            if canonical in schemas and _needs_json_tool_content():
-                props = schemas[canonical].get("properties", {})
+            if name in schemas and _needs_json_tool_content():
+                props = schemas[name].get("properties", {})
                 stripped_keys = [k for k in _GEMINI_NARRATION_KEYS if k in args and k not in props]
                 if stripped_keys:
                     # Gemini 4 Neon was co-trained on Antigravity's UI narration fields;
@@ -5306,9 +5241,9 @@ def prepare_tool_calls(msg, tools):
                     for k in stripped_keys:
                         args.pop(k, None)
                     print(ts() + "  [tool call] stripped Gemini narration keys " + ",".join(stripped_keys) + " from " + name)
-            if canonical in schemas:
-                _normalize_tool_arg_aliases(canonical, args)
-            error = "tool is not offered: " + name if canonical not in schemas else validate_tool_args(args, schemas[canonical])
+            if name in schemas:
+                _normalize_tool_arg_aliases(name, args)
+            error = "tool is not offered: " + name if name not in schemas else validate_tool_args(args, schemas[name])
         kept.append(tc)
         prepared.append((tc_id, name, args, "Error: " + error + ". Correct the call and retry." if error else None))
     if kept:
@@ -5331,19 +5266,6 @@ def _normalize_assistant_message(msg):
             msg["reasoning_content"] = msg["reasoning"]
         msg.pop("reasoning", None)
     return msg
-
-
-def write_stub_report(report_path, final_content, rescues):
-    try:
-        os.makedirs(os.path.dirname(report_path), exist_ok=True)
-        with open(report_path, "w", encoding="utf-8") as f:
-            f.write("# Harness-generated stub report\n\n")
-            f.write("The agent ended its run without writing task_report/report.md after " + str(rescues) + " reminders.\n\n")
-            f.write("## Final agent message\n\n")
-            f.write(str(final_content) + "\n")
-        print(ts() + "  [warn] wrote harness stub report to task_report/report.md")
-    except OSError as e:
-        print(ts() + "  [warn] failed to write stub report: " + str(e))
 
 
 def _signal_death(signum, frame):
@@ -5522,7 +5444,7 @@ def main():
     if eff_think_temp is None and eff_temp is not None:
         eff_think_temp = eff_temp
     ctx_win = _effective_context_window()
-    max_ctx = _max_context_length()
+    max_ctx = MAX_CONTEXT_LENGTH
     eff_parts = ["effort=" + str(eff_effort)]
     if eff_temp is not None:
         eff_parts.append("temp=" + str(eff_temp))
@@ -5596,7 +5518,6 @@ def main():
         )
 
     tools = make_tools()
-    known_tool_names = set(t["function"]["name"] for t in tools) | set(_LEGACY_TOOL_ALIASES.keys())
 
     system_prompt = make_system_prompt()
     snapshot = get_state_of_system()
@@ -5622,6 +5543,8 @@ def main():
     consecutive_empty_length = 0
     empty_stop_rescues = 0
     error_rescues = 0
+    single_call_streak = 0
+    last_batch_nudge_turn = -BATCH_NUDGE_COOLDOWN
 
     try:
         while True:
@@ -5632,6 +5555,7 @@ def main():
                     n_text, n_chars, _ = _journal_sanitize(notice, max_chars=JOURNAL_RESULT_MAX_CHARS)
                     journal.emit("notice", {"kind": "background", "chars": n_chars, "content": n_text})
             for inbox_notice in drain_user_inbox():
+                single_call_streak = 0
                 new_messages.append({"role": "user", "content": inbox_notice})
                 if journal is not None:
                     n_text, n_chars, _ = _journal_sanitize(inbox_notice, max_chars=JOURNAL_TEXT_MAX_CHARS)
@@ -5642,6 +5566,7 @@ def main():
                 last_seen_compactions = state["compaction_count"]
                 warned_precompact = False
                 compaction_grace_used = False
+                single_call_streak = 0
 
             choice = response["choices"][0]
             msg = copy.deepcopy(choice["message"])
@@ -5668,34 +5593,6 @@ def main():
             turns_done += 1
             if journal is not None:
                 journal.turn = turns_done
-
-            if not tool_calls:
-                content = (msg.get("content") or "").strip()
-                if content.startswith("<tool_call>"):
-                    envelope_re = re.compile(r"<tool_call>\s*(\{.*?\})\s*(?:</tool_call>|$)", re.DOTALL)
-                    if envelope_re.sub("", content).strip() == "":
-                        for m in envelope_re.finditer(content):
-                            try:
-                                parsed = json.loads(m.group(1))
-                            except (ValueError, TypeError):
-                                continue
-                            if not isinstance(parsed, dict):
-                                continue
-                            name = parsed.get("name")
-                            args = parsed.get("arguments", {})
-                            if isinstance(args, str):
-                                try:
-                                    args = json.loads(args)
-                                except (ValueError, TypeError):
-                                    continue
-                            if name in known_tool_names and isinstance(args, dict):
-                                tool_calls.append(
-                                    {"function": {"name": _LEGACY_TOOL_ALIASES.get(name, name), "arguments": json.dumps(args)}, "id": "rescued-" + str(len(tool_calls)), "type": "function"}
-                                )
-                        if tool_calls:
-                            msg["tool_calls"] = tool_calls
-                            msg["content"] = None
-                            print(ts() + "  [warn] rescued " + str(len(tool_calls)) + " inline tool call(s) from content")
 
             raw_content = msg.get("content")
             has_visible = bool((raw_content or "").strip()) if isinstance(raw_content, str) else bool(raw_content)
@@ -5733,8 +5630,7 @@ def main():
                 state["empty_stop_rescues"] = state.get("empty_stop_rescues", 0) + 1
                 print(ts() + "  [warn] model returned an empty reply (finish=" + str(finish) + ", rescue " + str(empty_stop_rescues) + "/" + str(MAX_EMPTY_STOP_RESCUES) + "), retrying")
                 notice_text = (
-                    "[harness notice] Your previous reply contained no text and no tool calls. "
-                    "Continue working with tool calls, or write a short final confirmation if task_report/report.md is complete."
+                    "[harness notice] Your previous reply contained no text and no tool calls. " "Continue working with tool calls, or write a short final confirmation if the entire task is finished."
                 )
                 new_messages.append({"role": "user", "content": notice_text})
                 if journal is not None:
@@ -5831,6 +5727,7 @@ def main():
                     if journal is not None:
                         journal.emit("notice", {"kind": "length_rescue", "chars": len(notice_text), "content": notice_text})
                 for inbox_notice in drain_user_inbox():
+                    single_call_streak = 0
                     new_messages.append({"role": "user", "content": inbox_notice})
                     if journal is not None:
                         n_text, n_chars, _ = _journal_sanitize(inbox_notice, max_chars=JOURNAL_TEXT_MAX_CHARS)
@@ -5845,27 +5742,50 @@ def main():
 
                 print(format_progress_line(state, start_time, tool_calls_total=tool_calls_done, turns_total=turns_done), flush=True)
                 projected_tokens = state["last_post_tokens"] + est_messages_tokens(new_messages)
-                cur_max_ctx = _max_context_length()
-                ctx_frac = (projected_tokens / cur_max_ctx) if cur_max_ctx else 0.0
+                ctx_frac = (projected_tokens / MAX_CONTEXT_LENGTH) if MAX_CONTEXT_LENGTH else 0.0
 
                 if ctx_frac < 0.5:
                     warned_precompact = False
                     compaction_grace_used = False
 
+                precompact_fired = False
                 if not warned_precompact and ctx_frac >= CTX_PRECOMPACT_FRACTION:
                     warned_precompact = True
+                    precompact_fired = True
                     if ctx_frac >= 1.0 and not compaction_grace_used:
                         state["allow_precompact_grace"] = True
                         compaction_grace_used = True
                     print("-- PRE-COMPACTION WARNING ---", flush=True)
                     precompact_notice = (
-                        "[harness notice] Context is " + "{:.0f}".format(ctx_frac * 100) + "% full, so the harness will need a context summary soon. "
-                        "If you are close to finishing, now is a good time to write task_report/report.md and finish: you can complete the task without a summary. "
-                        "If you have more work to do, keep going, save details to NOTES.md or other files, and be ready to write your context summary in about five turns."
+                        "[harness notice] Context is at " + "{:.0f}".format(ctx_frac * 100) + "% of the compaction threshold. "
+                        "Start being more diligent to document key findings to NOTES.md or workspace files as you work. "
+                        "Keep using tools until the task is complete or the harness sends a request for a context summary. "
+                        "If the latter happens, plan on continuing work after the context summary is written using your notes and the summary."
                     )
                     new_messages.append({"role": "user", "content": precompact_notice})
                     if journal is not None:
                         journal.emit("notice", {"kind": "precompact_warning", "chars": len(precompact_notice), "content": precompact_notice})
+
+                work_tools = [fn_name for _, fn_name, _, _ in prepared if fn_name != "todowrite"]
+                if len(work_tools) >= 2:
+                    single_call_streak = 0
+                elif len(work_tools) == 1:
+                    if work_tools[0] in _BATCHABLE_TOOLS:
+                        single_call_streak += 1
+                    else:
+                        single_call_streak = 0
+                if not precompact_fired and not truncated_turn and not rejected and single_call_streak >= BATCH_NUDGE_STREAK and (turns_done - last_batch_nudge_turn) >= BATCH_NUDGE_COOLDOWN:
+                    batch_notice = (
+                        "[harness notice] Your last " + str(single_call_streak) + " turns each made only a single tool call. "
+                        "When your next reads, searches, edits, or independent checks have known targets, batch them in parallel in one turn to reduce round-trips. "
+                        "Keep calls sequential only when a later call depends on an earlier result, and never guess unverified paths or skip checks."
+                    )
+                    print(ts() + "  [harness] sent parallel tool-call batching reminder (streak=" + str(single_call_streak) + ")", flush=True)
+                    new_messages.append({"role": "user", "content": batch_notice})
+                    if journal is not None:
+                        journal.emit("notice", {"kind": "batch_nudge", "chars": len(batch_notice), "content": batch_notice})
+                    single_call_streak = 0
+                    last_batch_nudge_turn = turns_done
 
                 continue
 
@@ -5919,8 +5839,8 @@ def main():
                         journal.emit("notice", {"kind": "report_rescue", "chars": len(rep_notice), "content": rep_notice})
                     print(format_progress_line(state, start_time, tool_calls_total=tool_calls_done, turns_total=turns_done), flush=True)
                     continue
-                write_stub_report(report_path, msg.get("content"), report_rescues)
-                RUN_OUTCOME["value"] = "stub_report"
+                print(ts() + "  [warn] model ended without writing task_report/report.md after " + str(report_rescues) + " reminders")
+                RUN_OUTCOME["value"] = "missing_report"
             else:
                 RUN_OUTCOME["value"] = "completed"
 
@@ -5934,7 +5854,7 @@ def main():
             except Exception as e:
                 print(ts() + "[warn] failed to write stats: " + str(e))
             if journal is not None:
-                _, _, _, elapsed_min = _session_totals(state, start_time, tool_calls_total=tool_calls_done, turns_total=turns_done)
+                _, _, _, elapsed_min, _, _ = _session_totals(state, start_time, tool_calls_total=tool_calls_done, turns_total=turns_done)
                 journal.emit(
                     "outcome",
                     {

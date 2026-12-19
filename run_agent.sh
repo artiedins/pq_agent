@@ -7,7 +7,7 @@
 # on the host (/dev/dri/card* KMS master nodes remain excluded).
 #
 # Environment variables forwarded into the sandbox:
-#   PQ_API_KEY            Provider API key (required unless DEBUG_PROMPTS=1; passed
+#   PQ_API_KEY            Provider API key (required unless PQ_DEBUG_PROMPTS=1; passed
 #                         via inherited fd into bwrap so it never appears in ps/cmdline)
 #   PQ_MODEL              Registry key in agent.py (default: go-dsv41f)
 #   PQ_PLAYWRIGHT         1 (default) = shared headed Chrome via browse (auto-falls
@@ -173,8 +173,7 @@ fi
 ENV_ARGS=()
 for name in PQ_MODEL PQ_PLAYWRIGHT PQ_OPENCODE PQ_BROWSE_ASSIST \
             PQ_PREVIOUS_SESSIONS PQ_LIVE_INBOX PQ_LOCAL_URL PQ_LOCAL_MODEL \
-            PQ_THINK_TEMP PQ_GEN_TEMP PQ_REASONING_EFFORT PQ_MAX_CONTEXT_LENGTH \
-            DEBUG_PROMPTS; do
+            PQ_THINK_TEMP PQ_GEN_TEMP PQ_REASONING_EFFORT PQ_DEBUG_PROMPTS; do
     if [ -n "${!name:-}" ]; then
         ENV_ARGS+=(--setenv "$name" "${!name}")
     fi
