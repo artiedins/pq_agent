@@ -48,9 +48,9 @@ MODEL_REGISTRY = {
     "go-minimax4": {"provider": "opencode-go", "model": "minimax-m4"},
     "go-muse12": {"provider": "opencode-go", "model": "muse-spark-1.2-contributor"},
     "go-muse13": {"provider": "opencode-go", "model": "muse-spark-1.3-contributor"},
-    "go-qwen37p": {"provider": "opencode-go", "model": "qwen3.7-plus"},
-    "go-qwen38f": {"provider": "opencode-go", "model": "qwen3.8-flash"},
-    "go-qwen4m": {"provider": "opencode-go", "model": "qwen4-max"},
+    "go-qwen37p": {"provider": "opencode-go", "model": "qwen3.7-plus", "context_window": 262144},
+    "go-qwen38f": {"provider": "opencode-go", "model": "qwen3.8-flash", "context_window": 262144},
+    "go-qwen4m": {"provider": "opencode-go", "model": "qwen4-max", "context_window": 262144},
     "go-savant": {"provider": "opencode-go", "model": "subq-savant-1.4-free"},
     "go-step5": {"provider": "opencode-go", "model": "step-5"},
     "goog-carbon": {"provider": "google", "model": "gemini-4-carbon", "service_tier": "flex", "max_tokens": 32768},
@@ -76,8 +76,8 @@ MODEL_REGISTRY = {
     "or-minimax4": {"provider": "openrouter", "model": "minimax/minimax-m4", "endpoint": "minimax"},
     "or-neon": {"provider": "openrouter", "model": "google/gemini-4-neon", "endpoint": "google-ai-studio/flex"},
     "or-opus55": {"provider": "openrouter", "model": "anthropic/claude-opus-5.5", "endpoint": "amazon-bedrock"},
-    "or-qwen38-27b": {"provider": "openrouter", "model": "qwen/qwen3.8-27b", "endpoint": "primeintellect/fp8"},
-    "or-qwen4-35b": {"provider": "openrouter", "model": "qwen/qwen4-35b-a3b", "endpoint": "alibaba"},
+    "or-qwen38-27b": {"provider": "openrouter", "model": "qwen/qwen3.8-27b", "endpoint": "primeintellect/fp8", "context_window": 262144},
+    "or-qwen4-35b": {"provider": "openrouter", "model": "qwen/qwen4-35b-a3b", "endpoint": "alibaba", "context_window": 262144},
     "or-sol62": {"provider": "openrouter", "model": "openai/gpt-6.2-sol", "endpoint": "azure"},
     "or-solar": {"provider": "openrouter", "model": "upstage/solar-pro-4-contributor", "endpoint": "upstage"},
     "or-sonnet55": {"provider": "openrouter", "model": "anthropic/claude-sonnet-5.5", "endpoint": "amazon-bedrock"},
@@ -89,9 +89,16 @@ MODEL_REGISTRY = {
     #
     "qwen4-high": {"provider": "local", "model": "Qwen4-35B-A3B", "effort": "high"},
     "qwen4-low": {"provider": "local", "model": "Qwen4-35B-A3B", "effort": "low"},
-    "or-glimmer15d": {"provider": "openrouter", "model": "meta/muse-glimmer-1.5", "endpoint": "deepinfra/fp4"},
-    "or-glimmer15i": {"provider": "openrouter", "model": "meta/muse-glimmer-1.5", "endpoint": "inworld"},
-    "or-mistral5n": {"provider": "openrouter", "model": "mistralai/mistral-5-nano", "endpoint": "mistral/zdr"},
+    # SparkChonk disables MTP and screen speculation whenever temperature > 0.
+    "mistral5n-max": {"provider": "local", "model": "sparkchonk-nano", "effort": "max", "temperature": 0.0},
+    "mistral5n-high": {"provider": "local", "model": "sparkchonk-nano", "effort": "high", "temperature": 0.0},
+    "mistral5n-low": {"provider": "local", "model": "sparkchonk-nano", "effort": "low", "temperature": 0.0},
+    "glimmer15-xhigh": {"provider": "local", "model": "muse-glimmer", "effort": "xhigh"},
+    "glimmer15-high": {"provider": "local", "model": "muse-glimmer", "effort": "high"},
+    "glimmer15-low": {"provider": "local", "model": "muse-glimmer", "effort": "low"},
+    "or-glimmer15d": {"provider": "openrouter", "model": "meta/muse-glimmer-1.5", "endpoint": "deepinfra/fp4", "context_window": 1048576},
+    "or-glimmer15i": {"provider": "openrouter", "model": "meta/muse-glimmer-1.5", "endpoint": "inworld", "context_window": 1048576},
+    "or-mistral5n": {"provider": "openrouter", "model": "mistralai/mistral-5-nano", "endpoint": "mistral/zdr", "context_window": 1048576},
 }
 
 
@@ -387,9 +394,11 @@ CTX_PRECOMPACT_FRACTION = 0.90
 MAX_CONTEXT_LENGTH = 180000
 
 # Encourage parallel tool-call batching after several consecutive single-call
-# turns on batchable work tools, with a cooldown so sequential phases are not nagged.
-BATCH_NUDGE_STREAK = 4
-BATCH_NUDGE_COOLDOWN = 12
+# turns on batchable work tools, with a cooldown and per-window cap so
+# inherently sequential phases (e.g. interactive bash probes) are not nagged.
+BATCH_NUDGE_STREAK = 6
+BATCH_NUDGE_COOLDOWN = 24
+BATCH_NUDGE_MAX_PER_WINDOW = 2
 _BATCHABLE_TOOLS = frozenset(("read", "edit", "write", "bash", "websearch", "webfetch", "web_read", "start_process"))
 
 MAX_PLAYWRIGHT_RESULT_TOKENS = 5000
@@ -973,6 +982,18 @@ def record_usage(data, state):
     if state is None:
         return
     state["api_responses"] = state.get("api_responses", 0) + 1
+    choices = data.get("choices")
+    if isinstance(choices, list) and choices and isinstance(choices[0], dict) and isinstance(choices[0].get("message"), dict):
+        raw_msg = choices[0]["message"]
+        r_text = _reasoning_text(raw_msg)
+        if r_text:
+            state["reasoning_chars_total"] = state.get("reasoning_chars_total", 0) + len(r_text)
+        vis_chars = len(raw_msg["content"]) if isinstance(raw_msg.get("content"), str) else 0
+        tcs = raw_msg.get("tool_calls")
+        if isinstance(tcs, list) and tcs:
+            vis_chars += len(json.dumps(tcs, ensure_ascii=False))
+        if vis_chars:
+            state["visible_chars_total"] = state.get("visible_chars_total", 0) + vis_chars
     usage = data.get("usage")
     if not isinstance(usage, dict):
         return
@@ -1750,15 +1771,13 @@ def _needs_json_tool_content():
 
 
 def _use_auto_tool_choice_on_compaction():
-    # On Gemini (verified live on both or-neon/google-ai-studio/flex and direct
-    # goog-neon/flex), sending tool_choice="none" strips tool declarations from
-    # the server-side prompt prefix and resets cached_tokens to 0. Keeping
-    # tool_choice="auto" preserves the implicit cache prefix while the
-    # compaction prompt instructs the model to reply with text only.
-    # Local vLLM with Inkling-2-Mini behaves identically because chat_template.jinja
-    # renders tool declarations at token 0 (verified live: tool_choice="none" gave
-    # 0/6857 cache hits vs 6656/6964 = 95.6% under tool_choice="auto").
-    return (_PROVIDER in ("openrouter", "google") and "gemini" in _MODEL_STRING.lower()) or _PROVIDER == "local"
+    # Sending tool_choice="none" strips tool declarations from the prompt prefix
+    # on Gemini, local engines (vLLM/SGLang), and several OpenRouter backends,
+    # resetting cached_tokens to 0 (and SparkChonk rejects tool_choice="none"
+    # with HTTP 400). Keeping tool_choice="auto" preserves prefix caching while
+    # the compaction prompt disables tools; chat() still falls back if a model
+    # emits tool_calls anyway.
+    return True
 
 
 def _wrap_new_tool_results(new_messages):
@@ -1778,7 +1797,7 @@ def _pretrim_for_compaction(history, compaction_max_tok, state=None, known_promp
     if win:
         token_budget = max(16384, win - compaction_max_tok - 4096)
     else:
-        token_budget = int(MAX_CONTEXT_LENGTH * 1.05)
+        token_budget = int(MAX_CONTEXT_LENGTH * 1.25)
     total = max(est_messages_tokens(history), int(known_prompt_tokens or 0))
     if total <= token_budget:
         return False
@@ -1895,8 +1914,18 @@ def chat(messages, tools, new_messages, state, session_messages, journal=None):
                 try:
                     resp_json = post_chat_completion(fallback_payload, attempts=10, state=state)
                 except Exception as e2:
-                    print(ts() + "  [warn] compaction fallback retry failed: " + str(e2)[:200])
-                    resp_json = None
+                    err2_text = getattr(getattr(e2, "response", None), "text", "") or str(e2)
+                    if "tool" in err2_text.lower():
+                        print(ts() + "  [warn] compaction rejected tool_choice=none, retrying without tools: " + str(e2)[:200])
+                        stripped = {k: v for k, v in compaction_payload.items() if k not in ("tools", "tool_choice")}
+                        try:
+                            resp_json = post_chat_completion(stripped, attempts=10, state=state)
+                        except Exception as e3:
+                            print(ts() + "  [warn] compaction fallback retry failed: " + str(e3)[:200])
+                            resp_json = None
+                    else:
+                        print(ts() + "  [warn] compaction fallback retry failed: " + str(e2)[:200])
+                        resp_json = None
         if resp_json is not None:
             choice = resp_json["choices"][0]
             raw_msg = choice["message"]
@@ -4985,25 +5014,41 @@ def _format_usd(value):
     return text + "0" if text.endswith(".") else text
 
 
+def _reasoning_pct(state):
+    generated_tokens = state.get("generated_tokens_total", 0)
+    reasoning_tokens = state.get("reasoning_tokens_total")
+    if reasoning_tokens is not None and reasoning_tokens > 0 and generated_tokens > 0:
+        return 100.0 * reasoning_tokens / generated_tokens, False
+    # Some providers (e.g. DeepInfra on Muse Glimmer 1.5) emit reasoning text
+    # while reporting reasoning_tokens=0 or omitting completion_tokens_details.
+    # Fall back to the character ratio so TH reflects actual thinking share.
+    reasoning_chars = state.get("reasoning_chars_total", 0)
+    visible_chars = state.get("visible_chars_total", 0)
+    if reasoning_chars > 0 and (reasoning_chars + visible_chars) > 0:
+        return 100.0 * reasoning_chars / (reasoning_chars + visible_chars), True
+    return 0.0, False
+
+
 def _session_totals(state, start_time, tool_calls_total=0, turns_total=0):
     elapsed_minutes = max(0.0, (time.time() - start_time) / 60.0)
     generated_tokens = state.get("generated_tokens_total", 0)
     tokens_generated_m = generated_tokens / 1_000_000.0
-    reasoning_tokens = state.get("reasoning_tokens_total")
-    th_pct = (100.0 * reasoning_tokens / generated_tokens) if (reasoning_tokens is not None and generated_tokens > 0) else 0.0
+    th_pct, _ = _reasoning_pct(state)
     prompt_tokens = state.get("prompt_tokens_total", 0)
     cached_tokens = state.get("cached_tokens_total")
     ch_pct = (100.0 * cached_tokens / prompt_tokens) if (cached_tokens is not None and prompt_tokens > 0) else 0.0
     return turns_total, tool_calls_total, tokens_generated_m, elapsed_minutes, th_pct, ch_pct
 
 
-def _format_progress_values(turns, calls, tok_m, mins, th_pct=0.0, ch_pct=0.0):
-    return "~~ TT " + str(turns) + ", TC " + str(calls) + ", TK {:.2f}, TMin {:.1f}, TH {:.1f}%, CH {:.1f}% ~~".format(tok_m, mins, th_pct, ch_pct)
+def _format_progress_values(turns, calls, tok_m, mins, th_pct=0.0, ch_pct=0.0, th_est=False):
+    th_label = "TH ~{:.1f}%" if th_est else "TH {:.1f}%"
+    return "~~ TT " + str(turns) + ", TC " + str(calls) + (", TK {:.2f}, TMin {:.1f}, " + th_label + ", CH {:.1f}% ~~").format(tok_m, mins, th_pct, ch_pct)
 
 
 def format_progress_line(state, start_time, tool_calls_total=0, turns_total=0):
     turns, calls, tok_m, mins, th_pct, ch_pct = _session_totals(state, start_time, tool_calls_total=tool_calls_total, turns_total=turns_total)
-    return _format_progress_values(turns, calls, tok_m, mins, th_pct, ch_pct)
+    _, th_est = _reasoning_pct(state)
+    return _format_progress_values(turns, calls, tok_m, mins, th_pct, ch_pct, th_est=th_est)
 
 
 def _vision_run_stats():
@@ -5113,10 +5158,15 @@ def write_stats(state, start_time, outcome="completed", tool_calls_total=0, turn
         f.write("\n")
         f.write("tokens:\n")
         f.write("  generated: " + str(generated_tok) + "\n")
+        _, th_est = _reasoning_pct(state)
+        reasoning_chars = state.get("reasoning_chars_total", 0)
         if reasoning_tok is not None:
             f.write("  reasoning: " + str(reasoning_tok) + "\n")
-            if generated_tok > 0:
-                f.write("  reasoning_pct: " + "{:.1f}".format(100.0 * reasoning_tok / generated_tok) + "\n")
+        if th_est:
+            f.write("  reasoning_chars: " + str(reasoning_chars) + "\n")
+            f.write("  reasoning_pct_est: " + "{:.1f}".format(th_pct) + "\n")
+        elif reasoning_tok is not None and generated_tok > 0:
+            f.write("  reasoning_pct: " + "{:.1f}".format(100.0 * reasoning_tok / generated_tok) + "\n")
         f.write("  prompt: " + str(prompt_tok) + "\n")
         if cached_tok is not None:
             f.write("  cached: " + str(cached_tok) + "\n")
@@ -5144,7 +5194,7 @@ def write_stats(state, start_time, outcome="completed", tool_calls_total=0, turn
     total_edits = ec["write"] + ec["edit"]
     if total_edits > 0:
         print(ts() + "Edit methods used: write=" + str(ec["write"]) + " edit=" + str(ec["edit"]) + " (total=" + str(total_edits) + ")")
-    print(_format_progress_values(turns, calls, tok_m, elapsed_minutes, th_pct, ch_pct), flush=True)
+    print(_format_progress_values(turns, calls, tok_m, elapsed_minutes, th_pct, ch_pct, th_est=th_est), flush=True)
     print(ts() + "Stats written to task_report/stats.yaml")
 
 
@@ -5545,6 +5595,7 @@ def main():
     error_rescues = 0
     single_call_streak = 0
     last_batch_nudge_turn = -BATCH_NUDGE_COOLDOWN
+    batch_nudges_in_window = 0
 
     try:
         while True:
@@ -5567,6 +5618,7 @@ def main():
                 warned_precompact = False
                 compaction_grace_used = False
                 single_call_streak = 0
+                batch_nudges_in_window = 0
 
             choice = response["choices"][0]
             msg = copy.deepcopy(choice["message"])
@@ -5774,7 +5826,15 @@ def main():
                         single_call_streak += 1
                     else:
                         single_call_streak = 0
-                if not precompact_fired and not truncated_turn and not rejected and single_call_streak >= BATCH_NUDGE_STREAK and (turns_done - last_batch_nudge_turn) >= BATCH_NUDGE_COOLDOWN:
+                if (
+                    not precompact_fired
+                    and ctx_frac < CTX_PRECOMPACT_FRACTION
+                    and not truncated_turn
+                    and not rejected
+                    and batch_nudges_in_window < BATCH_NUDGE_MAX_PER_WINDOW
+                    and single_call_streak >= BATCH_NUDGE_STREAK
+                    and (turns_done - last_batch_nudge_turn) >= BATCH_NUDGE_COOLDOWN
+                ):
                     batch_notice = (
                         "[harness notice] Your last " + str(single_call_streak) + " turns each made only a single tool call. "
                         "When your next reads, searches, edits, or independent checks have known targets, batch them in parallel in one turn to reduce round-trips. "
@@ -5786,6 +5846,7 @@ def main():
                         journal.emit("notice", {"kind": "batch_nudge", "chars": len(batch_notice), "content": batch_notice})
                     single_call_streak = 0
                     last_batch_nudge_turn = turns_done
+                    batch_nudges_in_window += 1
 
                 continue
 
