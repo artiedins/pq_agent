@@ -93,6 +93,11 @@ MODEL_REGISTRY = {
     "mistral5n-max": {"provider": "local", "model": "sparkchonk-nano", "effort": "max", "temperature": 0.0},
     "mistral5n-high": {"provider": "local", "model": "sparkchonk-nano", "effort": "high", "temperature": 0.0},
     "mistral5n-low": {"provider": "local", "model": "sparkchonk-nano", "effort": "low", "temperature": 0.0},
+    "mistral5n-t1-high": {"provider": "local", "model": "sparkchonk-nano", "effort": "high", "temperature": 1.0, "min_p": 0.005},
+    # TensorFold bit-exact LBF11 BF16 dense/head + MXFP4 experts + Tree-DFlash2 (keeps drafting at T=1.0).
+    "mistral5n-tf-max": {"provider": "local", "model": "mistral5n-tf", "effort": "max", "temperature": 1.0, "min_p": 0.005},
+    "mistral5n-tf-high": {"provider": "local", "model": "mistral5n-tf", "effort": "high", "temperature": 1.0, "min_p": 0.005},
+    "mistral5n-tf-low": {"provider": "local", "model": "mistral5n-tf", "effort": "low", "temperature": 1.0, "min_p": 0.005},
     "glimmer15-xhigh": {"provider": "local", "model": "muse-glimmer", "effort": "xhigh"},
     "glimmer15-high": {"provider": "local", "model": "muse-glimmer", "effort": "high"},
     "glimmer15-low": {"provider": "local", "model": "muse-glimmer", "effort": "low"},
@@ -939,7 +944,10 @@ def truncate_command_text(text, spill_path=None):
     return _truncate_head_tail(text, MAX_COMMAND_RESULT_TOKENS, 1, 3, "output", guidance, pad_blank=True)
 
 
-def est_messages_tokens(messages):
+_REASONING_MSG_KEYS = ("reasoning", "reasoning_content", "reasoning_details")
+
+
+def est_messages_tokens(messages, include_reasoning=True):
     # pure estimator, never mutates messages. Used only to decide when to
     # compact; real token counts from the API overwrite the estimate each turn.
     tokens = 3
@@ -947,6 +955,8 @@ def est_messages_tokens(messages):
         tokens += 3
         for key, val in msg.items():
             if val is None:
+                continue
+            if not include_reasoning and key in _REASONING_MSG_KEYS:
                 continue
             try:
                 if isinstance(val, str):
@@ -1683,7 +1693,7 @@ def apply_model_params(payload):
     temperature = _GEN_TEMP_OVERRIDE if _GEN_TEMP_OVERRIDE is not None else _cfg("temperature")
     if temperature is not None:
         payload["temperature"] = temperature
-    for key in ("top_p", "top_k", "presence_penalty"):
+    for key in ("top_p", "top_k", "min_p", "presence_penalty"):
         val = _cfg(key)
         if val is not None:
             payload[key] = val
@@ -1798,7 +1808,11 @@ def _pretrim_for_compaction(history, compaction_max_tok, state=None, known_promp
         token_budget = max(16384, win - compaction_max_tok - 4096)
     else:
         token_budget = int(MAX_CONTEXT_LENGTH * 1.25)
-    total = max(est_messages_tokens(history), int(known_prompt_tokens or 0))
+    # Exclude historical reasoning from the full-list floor: known_prompt_tokens
+    # already includes prior reasoning on servers that retain it, while servers
+    # that strip reasoning_content (e.g. Mistral 5 Nano / SparkChonk) would
+    # otherwise blow past token_budget and falsely mutate earlier tool results.
+    total = max(est_messages_tokens(history, include_reasoning=False), int(known_prompt_tokens or 0))
     if total <= token_budget:
         return False
     if state is not None:
@@ -1870,10 +1884,16 @@ def chat(messages, tools, new_messages, state, session_messages, journal=None):
         new_messages.clear()
         preserved_inbox = _preserved_inbox(full_history)
         compaction_max_tok = min(COMPACTION_MAX_TOKENS, _cfg("max_tokens", DEFAULT_MAX_TOKENS))
+        est_before_trim = est_messages_tokens(full_history, include_reasoning=False)
         pretrimmed = _pretrim_for_compaction(full_history, compaction_max_tok, state=state, known_prompt_tokens=pre_prompt_total_context)
         compaction_input = full_history + [{"role": "user", "content": compaction_prompt}]
-        compaction_est = est_messages_tokens(compaction_input)
-        compaction_prompt_tokens = compaction_est if pretrimmed else max(pre_prompt_total_context, compaction_est)
+        compaction_est = est_messages_tokens(compaction_input, include_reasoning=False)
+        prompt_suffix_est = est_messages_tokens([compaction_input[-1]], include_reasoning=False)
+        if pretrimmed:
+            trimmed_est = max(0, est_before_trim - est_messages_tokens(full_history, include_reasoning=False))
+            compaction_prompt_tokens = max(compaction_est, pre_prompt_total_context - trimmed_est + prompt_suffix_est)
+        else:
+            compaction_prompt_tokens = max(pre_prompt_total_context + prompt_suffix_est, compaction_est)
         compaction_max_tok = _clamp_max_tokens(compaction_max_tok, compaction_prompt_tokens)
         compaction_tool_choice = "auto" if _use_auto_tool_choice_on_compaction() else "none"
         compaction_payload = {
@@ -2003,7 +2023,11 @@ def chat(messages, tools, new_messages, state, session_messages, journal=None):
     messages += new_messages
     new_messages.clear()
 
-    est_before_post = est_messages_tokens(messages)
+    # Exclude historical reasoning from the full-list floor: servers that strip
+    # prior reasoning_content (e.g. Mistral 5 Nano / SparkChonk) only tokenize
+    # visible history, while servers that retain reasoning already include it in
+    # state["last_post_tokens"] -> pre_prompt_total_context.
+    est_before_post = est_messages_tokens(messages, include_reasoning=False)
     prompt_est = est_before_post if compacted_this_turn else max(pre_prompt_total_context, est_before_post)
     requested_max_tok = state.get("max_tokens_override", _cfg("max_tokens", DEFAULT_MAX_TOKENS))
     max_tok = _clamp_max_tokens(requested_max_tok, prompt_est)
@@ -2039,9 +2063,11 @@ def chat(messages, tools, new_messages, state, session_messages, journal=None):
     state["last_turn_split_temp"] = state.get("split_temp_calls", 0) > split_before
 
     # providers can omit usage or send null; a zero here would disarm
-    # compaction, so fall back to the local estimate of the full list until a
-    # real count arrives. also distrust usage on error-finish turns: they have
-    # carried stub counts (observed: 26.4k reported for a ~106k prompt).
+    # compaction, so fall back to prompt_est until a real count arrives.
+    # Also distrust usage on error-finish turns: they have carried stub counts
+    # (observed: 26.4k reported for a ~106k prompt). Compare against the
+    # non-reasoning estimate so servers that strip prior reasoning_content are
+    # not falsely flagged as stub usage.
     est = est_before_post
     finish = data["choices"][0].get("finish_reason")
     usage = data.get("usage")
@@ -2049,8 +2075,8 @@ def chat(messages, tools, new_messages, state, session_messages, journal=None):
     reported = usage.get("prompt_tokens")
     if finish == "error":
         if isinstance(reported, int) and reported > 0:
-            print(ts() + "  [warn] finish_reason=error, ignoring reported prompt_tokens (" + str(reported) + "), using estimate " + str(est))
-        state["last_post_tokens"] = est
+            print(ts() + "  [warn] finish_reason=error, ignoring reported prompt_tokens (" + str(reported) + "), using estimate " + str(prompt_est))
+        state["last_post_tokens"] = prompt_est
     elif isinstance(reported, int) and reported > 0:
         # asymmetric band (report 004): doubt a report only when it claims much
         # LESS than the estimate (the stub-usage failure mode, which disarms
@@ -2060,11 +2086,11 @@ def chat(messages, tools, new_messages, state, session_messages, journal=None):
         # 0.5x-2x band rejected exactly those real counts.
         if est >= 100 and reported < 0.5 * est:
             print(ts() + "  [warn] reported prompt_tokens " + str(reported) + " far below local estimate " + str(est) + ", using estimate")
-            state["last_post_tokens"] = est
+            state["last_post_tokens"] = prompt_est
         else:
             state["last_post_tokens"] = reported
     else:
-        state["last_post_tokens"] = est
+        state["last_post_tokens"] = prompt_est
     state["peak_context_tokens"] = max(state.get("peak_context_tokens", 0), state["last_post_tokens"])
 
     return data
