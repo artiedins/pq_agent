@@ -503,9 +503,20 @@ def vision_has_key():
             with open(path, encoding="utf-8") as handle:
                 for line in handle:
                     line = line.strip()
+                    if not line or line.startswith("#"):
+                        continue
                     if line.startswith("export "):
                         line = line[len("export ") :].strip()
-                    if line.startswith("OR_API_KEY=") and line.split("=", 1)[1].strip().strip("'\""):
+                    if "=" not in line:
+                        continue
+                    key, val = line.split("=", 1)
+                    if key.strip() != "OR_API_KEY":
+                        continue
+                    try:
+                        tokens = shlex.split(val, comments=True)
+                    except ValueError:
+                        continue
+                    if len(tokens) == 1 and tokens[0]:
                         return True
         except OSError:
             continue
@@ -539,7 +550,7 @@ def vision_setup():
 LOOK_TIMEOUT_SEC = 300
 
 
-def tool_look(image=None, question="", model=None, thread=None):
+def tool_look(image=None, question="", model=None, thread=None, effort=None):
     # One call instead of a remembered script path, flag set and model slug, with
     # optional multi-turn `thread` continuation stored under VISION_STATE_DIR. The
     # answer is the skill's own stdout, so cost, saved runs and the ledger stay
@@ -551,6 +562,9 @@ def tool_look(image=None, question="", model=None, thread=None):
     question = (question or "").strip()
     if not question:
         return "Error: look requires 'question' (what to look for or ask in the conversation)."
+    explicit_effort = (effort or "").strip().lower()
+    if explicit_effort and explicit_effort not in ("low", "medium", "high"):
+        return "Error: invalid 'effort' for look; use 'low', 'medium', or 'high'."
     thread = (thread or "").strip()
     thread_exists = False
     if thread:
@@ -575,10 +589,15 @@ def tool_look(image=None, question="", model=None, thread=None):
     if not chosen and not thread_exists:
         return "Error: the skill's model list could not be read, so name a model; `" + vision["script"] + " models` lists the allowed slugs."
     # sys.executable is the interpreter run_agent.sh launched the harness with,
-    # which is the one the skill's Pillow dependency is installed under. Pass
-    # --effort low --max-tokens 2000 so quick look checks cost ~$0.001 and do
-    # not exhaust their output allowance on high-effort reasoning tokens.
-    cmd = [sys.executable, vision["script"], "--state-dir", VISION_STATE_DIR, "ask", "--effort", "low", "--max-tokens", "2000"]
+    # which is the one the skill's Pillow dependency is installed under. Default
+    # new calls to --effort low (vision.py pairs low with 2000 tokens and
+    # medium/high with 6000 tokens), and preserve an existing thread's effort
+    # when omitted on follow-up turns.
+    cmd = [sys.executable, vision["script"], "--state-dir", VISION_STATE_DIR, "ask"]
+    if explicit_effort:
+        cmd += ["--effort", explicit_effort]
+    elif not thread_exists:
+        cmd += ["--effort", "low"]
     if thread:
         cmd += ["--thread", thread]
     if chosen:
@@ -4344,7 +4363,7 @@ def _dispatch_tool_inner(mcp, name, arguments):
         return tool_write_todos(arguments.get("todos"))
 
     if name == "look":
-        return tool_look(arguments.get("image"), arguments.get("question"), arguments.get("model"), arguments.get("thread"))
+        return tool_look(arguments.get("image"), arguments.get("question"), arguments.get("model"), arguments.get("thread"), arguments.get("effort"))
 
     return "Unknown tool: " + name
 
@@ -4784,6 +4803,11 @@ def make_tools():
                                 "type": "string",
                                 "description": "Optional conversation thread name (e.g. 'chart-check'). Reuse the same name across calls to ask follow-ups, challenge an answer, attach a crop, or switch models on the same visual history.",
                             },
+                            "effort": {
+                                "type": "string",
+                                "enum": ["low", "medium", "high"],
+                                "description": "Optional reasoning effort: 'low' by default on new calls (fast and cheap); omit on follow-up turns to keep the thread's current effort, or raise to 'medium'/'high' for dense charts, fine print, or geometry.",
+                            },
                         },
                         "required": ["question"],
                         "additionalProperties": False,
@@ -4822,7 +4846,7 @@ def make_system_prompt():
                 "- To look at a page instead of reading it (a chart, a map, a product photo, a captcha-like image), save it inside browser_execute with files.path('shot.png') or screenshotWithLabels, "
                 "then call `look` with that path and `question` (add `thread` to ask follow-up questions or send detail crops in the same conversation"
                 + (", model " + look_vision["model"] + " by default" if look_vision["model"] else "")
-                + "). `look` runs the skill's `vision.py ask` underneath; go to the CLI through bash when you need `prep` crops, custom `--system` or `--effort` prompts, `--json`, `panel`, or `cost`, and write what you learn into normal notes rather than separate vision folders. "
+                + "). `look` runs the skill's `vision.py ask` underneath; go to the CLI through bash when you need `prep` crops or grids, custom `--system` prompts, `--json`, `panel`, or `cost`, and write what you learn into normal notes rather than separate vision folders. "
                 "files.path() returns an absolute path under /tmp that both can read; captures work with the tab in the background and with the screen locked. A one-color image means the capture failed, so read the page as text instead of retrying.\n"
             )
         if BROWSE_ASSIST:

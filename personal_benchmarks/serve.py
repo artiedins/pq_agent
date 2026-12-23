@@ -182,24 +182,10 @@ def build_benchmark_payload(root_dir):
         cost_row = cost.get(slug)
         measured = swe_measured.get(slug, {}).get("value")
         swe_value = measured if measured is not None else swe_filled.get(slug, {}).get("value")
-        if (
-            adev_row["value"] is None
-            or amaze_row is None
-            or birth_row is None
-            or tbs_row is None
-            or trivia_row is None
-            or cost_row is None
-            or swe_value is None
-        ):
+        if adev_row["value"] is None or amaze_row is None or birth_row is None or tbs_row is None or trivia_row is None or cost_row is None or swe_value is None:
             skipped.append(slug)
             continue
-        if (
-            amaze_row["value"] is None
-            or birth_row["value"] is None
-            or tbs_row["value"] is None
-            or trivia_row["value"] is None
-            or cost_row["value"] is None
-        ):
+        if amaze_row["value"] is None or birth_row["value"] is None or tbs_row["value"] is None or trivia_row["value"] is None or cost_row["value"] is None:
             skipped.append(slug)
             continue
 

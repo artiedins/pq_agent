@@ -21,8 +21,6 @@ CSV_FILES = [
 ]
 
 
-
-
 # Rows that sit in every file with a score print nothing. Set True to also list rows whose
 # score differs between files, which is what you want for two snapshots of one benchmark.
 REPORT_SCORE_DIFFS = False
