@@ -98,6 +98,10 @@ MODEL_REGISTRY = {
     "mistral5n-tf-max": {"provider": "local", "model": "mistral5n-tf", "effort": "max", "temperature": 1.0, "min_p": 0.005},
     "mistral5n-tf-high": {"provider": "local", "model": "mistral5n-tf", "effort": "high", "temperature": 1.0, "min_p": 0.005},
     "mistral5n-tf-low": {"provider": "local", "model": "mistral5n-tf", "effort": "low", "temperature": 1.0, "min_p": 0.005},
+    # MiaAI-Lab nemochonk-engine (MXFP8 dense/GDP/LM-head + MXFP4 experts + PCA-256 MTP=3 at T=1.0).
+    "mistral5n-mia-max": {"provider": "local", "model": "mistral5n-mia", "effort": "max", "temperature": 1.0, "min_p": 0.005},
+    "mistral5n-mia-high": {"provider": "local", "model": "mistral5n-mia", "effort": "high", "temperature": 1.0, "min_p": 0.005},
+    "mistral5n-mia-low": {"provider": "local", "model": "mistral5n-mia", "effort": "low", "temperature": 1.0, "min_p": 0.005},
     "glimmer15-xhigh": {"provider": "local", "model": "muse-glimmer", "effort": "xhigh"},
     "glimmer15-high": {"provider": "local", "model": "muse-glimmer", "effort": "high"},
     "glimmer15-low": {"provider": "local", "model": "muse-glimmer", "effort": "low"},
