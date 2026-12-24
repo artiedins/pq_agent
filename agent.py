@@ -102,9 +102,19 @@ MODEL_REGISTRY = {
     "mistral5n-mia-max": {"provider": "local", "model": "mistral5n-mia", "effort": "max", "temperature": 1.0, "min_p": 0.005},
     "mistral5n-mia-high": {"provider": "local", "model": "mistral5n-mia", "effort": "high", "temperature": 1.0, "min_p": 0.005},
     "mistral5n-mia-low": {"provider": "local", "model": "mistral5n-mia", "effort": "low", "temperature": 1.0, "min_p": 0.005},
+    # Tenyak v0.11.2 (native MXFP4/MXFP8/BF16 + BF16 KV + exact MTP + preserves [THINK] at T=1.0).
+    "mistral5n-tenyak-max": {"provider": "local", "model": "mistral5n-tenyak", "effort": "max", "temperature": 1.0, "min_p": 0.005},
+    "mistral5n-tenyak-high": {"provider": "local", "model": "mistral5n-tenyak", "effort": "high", "temperature": 1.0, "min_p": 0.005},
+    "mistral5n-tenyak-low": {"provider": "local", "model": "mistral5n-tenyak", "effort": "low", "temperature": 1.0, "min_p": 0.005},
     "glimmer15-xhigh": {"provider": "local", "model": "muse-glimmer", "effort": "xhigh"},
     "glimmer15-high": {"provider": "local", "model": "muse-glimmer", "effort": "high"},
+    "glimmer15-t07-high": {"provider": "local", "model": "muse-glimmer", "effort": "high", "temperature": 0.7},
     "glimmer15-low": {"provider": "local", "model": "muse-glimmer", "effort": "low"},
+    # Muse Glimmer 1.5 Q8_0 GGUF + Q8_0 DFlash-2 + Q8_0 vision via official llama.cpp CUDA 13 (higher writing fidelity vs 4-bit).
+    "glimmer15-q8-xhigh": {"provider": "local", "model": "muse-glimmer-q8", "effort": "xhigh"},
+    "glimmer15-q8-high": {"provider": "local", "model": "muse-glimmer-q8", "effort": "high"},
+    "glimmer15-q8-t07-high": {"provider": "local", "model": "muse-glimmer-q8", "effort": "high", "temperature": 0.7},
+    "glimmer15-q8-low": {"provider": "local", "model": "muse-glimmer-q8", "effort": "low"},
     "or-glimmer15d": {"provider": "openrouter", "model": "meta/muse-glimmer-1.5", "endpoint": "deepinfra/fp4", "context_window": 1048576},
     "or-glimmer15i": {"provider": "openrouter", "model": "meta/muse-glimmer-1.5", "endpoint": "inworld", "context_window": 1048576},
     "or-mistral5n": {"provider": "openrouter", "model": "mistralai/mistral-5-nano", "endpoint": "mistral/zdr", "context_window": 1048576},
@@ -315,6 +325,9 @@ def _local_model_match(target, entries):
     for entry in entries:
         if entry.get("id") == target:
             mml = entry.get("max_model_len")
+            if not (type(mml) is int and mml > 0):
+                meta = entry.get("meta")
+                mml = meta.get("n_ctx") if isinstance(meta, dict) else None
             return True, mml if type(mml) is int and mml > 0 else None
     if ":" in target:
         base, lora = target.split(":", 1)
@@ -2708,7 +2721,14 @@ def _in_scratch(target):
 
 
 def safe_path(filename, write=False):
-    target = os.path.realpath(os.path.join(WORKSPACE, filename))
+    # strip accidental leading/trailing whitespace models occasionally emit in
+    # tool-call paths (e.g. " /tmp/pq_scratch/foo.txt"), unless a literal
+    # whitespace-padded file already exists on disk.
+    raw = str(filename)
+    stripped = raw.strip()
+    if stripped and stripped != raw and not os.path.exists(os.path.join(WORKSPACE, raw)):
+        raw = stripped
+    target = os.path.realpath(os.path.join(WORKSPACE, raw))
     if write:
         if not (_in_workspace(target) or _in_scratch(target)):
             raise ValueError("path '" + filename + "' resolves outside workspace and " + SCRATCH_DIR + ". Writes are restricted to the workspace or " + SCRATCH_DIR)
@@ -2981,9 +3001,23 @@ def _resolve_workdir(workdir):
     # as-is. only changes where the command starts, not what it may touch.
     if not workdir or not str(workdir).strip():
         return WORKSPACE
-    wd = str(workdir)
+    wd = str(workdir).strip()
     if not os.path.isabs(wd):
-        wd = os.path.join(WORKSPACE, wd)
+        # models frequently pass the workspace folder name itself (e.g.
+        # "workspace" inside a /workspace sandbox) instead of "." or omitting
+        # workdir; map it to WORKSPACE when no same-named subdir exists.
+        norm_rel = os.path.normpath(wd)
+        ws_base = os.path.basename(os.path.realpath(WORKSPACE))
+        candidate = os.path.join(WORKSPACE, norm_rel)
+        if not os.path.isdir(candidate):
+            if norm_rel == ws_base:
+                return WORKSPACE
+            prefix = ws_base + os.sep
+            if norm_rel.startswith(prefix):
+                trimmed = os.path.join(WORKSPACE, norm_rel[len(prefix):])
+                if os.path.isdir(trimmed):
+                    return os.path.realpath(trimmed)
+        wd = candidate
     wd = os.path.realpath(wd)
     if not os.path.isdir(wd):
         raise ValueError("workdir '" + workdir + "' is not a directory")
@@ -3424,7 +3458,10 @@ def tool_job_output(handle, tail_lines=40):
     # blob) can be enormous even within 40 lines - apply the command token cap
     body = truncate_command_text("\n".join(tail))
     print(ts() + "  [tool call] job_output: " + handle + " | " + state_str)
-    return handle + ": " + state_str + "\n--- last " + str(len(tail)) + " lines of output (at most the last 256 KiB per stream) ---\n" + body
+    note = ""
+    if rc is None:
+        note = "\n[Still running. Final output is delivered automatically when it finishes; avoid polling in a loop.]"
+    return handle + ": " + state_str + "\n--- last " + str(len(tail)) + " lines of output (at most the last 256 KiB per stream) ---\n" + body + note
 
 
 def tool_job_kill(handle):
