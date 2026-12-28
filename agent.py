@@ -200,7 +200,6 @@ def _parse_bool_env(name, default="0"):
 OPENCODE_MODE = _parse_bool_env("PQ_OPENCODE", "0")
 BROWSE_ASSIST = _parse_bool_env("PQ_BROWSE_ASSIST", "0")
 PREVIOUS_SESSIONS = _parse_bool_env("PQ_PREVIOUS_SESSIONS", "1")
-LIVE_INBOX = _parse_bool_env("PQ_LIVE_INBOX", "0")
 DEBUG_PROMPTS = _parse_bool_env("PQ_DEBUG_PROMPTS", "0")
 
 OPENCODE_VERSION = "2.2.5"
@@ -441,7 +440,8 @@ DEFAULT_YIELD_MS = 30000
 MAX_YIELD_MS = 300000
 DEFAULT_TIMEOUT_MS = 600000
 BASH_WAIT_SLICE = 0.5
-GUARD_WAIT_SECONDS = 30
+# Short wait slice so mid-run .inbox messages wake the yielded-job guard promptly.
+GUARD_WAIT_SECONDS = 1.0
 
 # Default per-turn output limit (reasoning + visible output combined). Models in
 # MODEL_REGISTRY can override this via "max_tokens" (and optionally set
@@ -1803,8 +1803,6 @@ INBOX_MARKER = "[user message received mid-run, delivered by the harness]"
 
 
 def _preserved_inbox(full_history):
-    if not LIVE_INBOX:
-        return []
     return [{"role": "user", "content": m.get("content")} for m in full_history if m.get("role") == "user" and str(m.get("content", "")).startswith(INBOX_MARKER)]
 
 
@@ -3014,7 +3012,7 @@ def _resolve_workdir(workdir):
                 return WORKSPACE
             prefix = ws_base + os.sep
             if norm_rel.startswith(prefix):
-                trimmed = os.path.join(WORKSPACE, norm_rel[len(prefix):])
+                trimmed = os.path.join(WORKSPACE, norm_rel[len(prefix) :])
                 if os.path.isdir(trimmed):
                     return os.path.realpath(trimmed)
         wd = candidate
@@ -3192,15 +3190,11 @@ def _list_inbox(inbox_dir):
 
 
 def peek_user_inbox(inbox_dir=None):
-    if not LIVE_INBOX:
-        return False
     root = inbox_dir or os.path.join(WORKSPACE, INBOX_DIR_NAME)
     return len(_list_inbox(root)) > 0
 
 
 def drain_user_inbox(inbox_dir=None):
-    if not LIVE_INBOX:
-        return []
     root = inbox_dir or os.path.join(WORKSPACE, INBOX_DIR_NAME)
     names = _list_inbox(root)
     notices = []
@@ -5696,12 +5690,13 @@ def main():
                 if journal is not None:
                     n_text, n_chars, _ = _journal_sanitize(notice, max_chars=JOURNAL_RESULT_MAX_CHARS)
                     journal.emit("notice", {"kind": "background", "chars": n_chars, "content": n_text})
-            for inbox_notice in drain_user_inbox():
-                single_call_streak = 0
-                new_messages.append({"role": "user", "content": inbox_notice})
-                if journal is not None:
-                    n_text, n_chars, _ = _journal_sanitize(inbox_notice, max_chars=JOURNAL_TEXT_MAX_CHARS)
-                    journal.emit("notice", {"kind": "inbox", "chars": n_chars, "content": n_text})
+            if not DEBUG_PROMPTS:
+                for inbox_notice in drain_user_inbox():
+                    single_call_streak = 0
+                    new_messages.append({"role": "user", "content": inbox_notice})
+                    if journal is not None:
+                        n_text, n_chars, _ = _journal_sanitize(inbox_notice, max_chars=JOURNAL_TEXT_MAX_CHARS)
+                        journal.emit("notice", {"kind": "inbox", "chars": n_chars, "content": n_text})
 
             response = chat(messages, tools, new_messages, state, session_messages, journal=journal)
             if state["compaction_count"] > last_seen_compactions:
@@ -5956,7 +5951,7 @@ def main():
                 for e in list(PROCS.values()):
                     if e.get("yielded") and e["proc"].poll() is None:
                         try:
-                            e["proc"].wait(timeout=min(GUARD_WAIT_SECONDS, 1.0 if LIVE_INBOX else GUARD_WAIT_SECONDS))
+                            e["proc"].wait(timeout=GUARD_WAIT_SECONDS)
                         except subprocess.TimeoutExpired:
                             pass
             bg_deliveries = _collect_background_deliveries()

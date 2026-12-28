@@ -19,8 +19,6 @@
 #                         0 (default) = unassisted run, handoff() disabled
 #   PQ_PREVIOUS_SESSIONS  1 (default) = archive prior task_report/ into previous_sessions/;
 #                         0 = wipe task_report/ cleanly at startup (daemon mode)
-#   PQ_LIVE_INBOX         1 = poll .inbox/*.md mid-run and wake sleep early;
-#                         0 (default) = standard batch run
 #
 # A project directory containing a .pq directory has that directory screened behind
 # an empty tmpfs inside bubblewrap (and is refused under USE_BWRAP=0).
@@ -172,7 +170,7 @@ fi
 
 ENV_ARGS=()
 for name in PQ_MODEL PQ_PLAYWRIGHT PQ_OPENCODE PQ_BROWSE_ASSIST \
-            PQ_PREVIOUS_SESSIONS PQ_LIVE_INBOX PQ_LOCAL_URL PQ_LOCAL_MODEL \
+            PQ_PREVIOUS_SESSIONS PQ_LOCAL_URL PQ_LOCAL_MODEL \
             PQ_THINK_TEMP PQ_GEN_TEMP PQ_REASONING_EFFORT PQ_DEBUG_PROMPTS; do
     if [ -n "${!name:-}" ]; then
         ENV_ARGS+=(--setenv "$name" "${!name}")
@@ -254,7 +252,7 @@ if [ "${PQ_OPENCODE:-0}" = "1" ]; then
 else
     echo "identity   : pq-agent (PQ_OPENCODE=${PQ_OPENCODE:-0})"
 fi
-echo "session    : previous_sessions=${PQ_PREVIOUS_SESSIONS:-1} live_inbox=${PQ_LIVE_INBOX:-0} gpu=$gpu_bound"
+echo "session    : previous_sessions=${PQ_PREVIOUS_SESSIONS:-1} gpu=$gpu_bound"
 if [ ${#PQ_ARGS[@]} -gt 0 ]; then
     echo ".pq        : present in the project, screened behind an empty tmpfs"
 fi
