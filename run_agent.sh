@@ -1,27 +1,22 @@
 #!/usr/bin/env bash
 
-# Launch agent.py inside bubblewrap (or directly on the host when USE_BWRAP=0).
-# Under bubblewrap, the project directory is writable at /workspace and harness
-# code is read-only at /agent. Network access and host Chrome (when PQ_PLAYWRIGHT=1)
-# are shared; GPU device and DRM render nodes are bound automatically when present
-# on the host (/dev/dri/card* KMS master nodes remain excluded).
+# Launch agent.py inside bubblewrap. The project directory is writable at
+# /workspace and harness code is read-only at /agent. Network access and host
+# Chrome (when PQ_BROWSE=1) are shared; GPU device and DRM render nodes are
+# bound automatically when present on the host (/dev/dri/card* KMS master nodes
+# remain excluded).
 #
 # Environment variables forwarded into the sandbox:
 #   PQ_API_KEY            Provider API key (required unless PQ_DEBUG_PROMPTS=1; passed
 #                         via inherited fd into bwrap so it never appears in ps/cmdline)
 #   PQ_MODEL              Registry key in agent.py (default: go-dsv41f)
-#   PQ_PLAYWRIGHT         1 (default) = shared headed Chrome via browse (auto-falls
+#   PQ_BROWSE             1 (default) = shared headed Chrome via browse (auto-falls
 #                         back to web_lite.py if browse is unavailable);
 #                         2 = lightweight HTTP tools (web_lite.py); 0 = no web tools
-#   PQ_OPENCODE           1 = OpenCode v2 headers, billing flag, and prompt framing;
-#                         0 (default) = pq-agent identity
-#   PQ_BROWSE_ASSIST      1 = operator is watching Chrome for interactive handoff();
-#                         0 (default) = unassisted run, handoff() disabled
-#   PQ_PREVIOUS_SESSIONS  1 (default) = archive prior task_report/ into previous_sessions/;
-#                         0 = wipe task_report/ cleanly at startup (daemon mode)
+#   PQ_DEBUG_PROMPTS      1 = write INITIAL_PROMPTS.md and exit without calling the LLM
 #
 # A project directory containing a .pq directory has that directory screened behind
-# an empty tmpfs inside bubblewrap (and is refused under USE_BWRAP=0).
+# an empty tmpfs inside bubblewrap.
 
 set -euo pipefail
 
@@ -35,14 +30,14 @@ else
     exit 1
 fi
 
-case "${PQ_PLAYWRIGHT:-1}" in
+case "${PQ_BROWSE:-1}" in
     1|true|TRUE|True|yes|YES|Yes) WANT_BROWSE=1 ;;
     *) WANT_BROWSE=0 ;;
 esac
 
 BROWSE_BIN="${HOME}/.local/bin/browse"
 BROWSE_FILES_DIR="/tmp/pq_browse_files"
-BROWSE_PORT="${OPENCODE_BROWSER_PORT:-19988}"
+BROWSE_PORT=19988
 
 relay_port_ready() {
     python3 - "$BROWSE_PORT" <<'PY' >/dev/null 2>&1
@@ -81,6 +76,7 @@ PY
 # /tmp/pq_browse_files so no sandboxed agent can read host paths through the relay.
 ensure_host_browse_relay() {
     mkdir -p -m 700 "$BROWSE_FILES_DIR"
+    chmod 700 "$BROWSE_FILES_DIR"
     if [ ! -x "$BROWSE_BIN" ]; then
         echo "browse bin : absent at $BROWSE_BIN; web mode 1 will fall back to web_lite.py"
         return 0
@@ -125,7 +121,7 @@ ensure_host_browse_relay() {
             OPENCODE_BROWSER_FILE_ROOTS="$BROWSE_FILES_DIR" \
             OPENCODE_BROWSER_AUTO_UPDATE="off" \
             OPENCODE_BROWSER_UPDATE_CHECK="0" \
-            "$BROWSE_BIN" serve </dev/null >>"$BROWSE_FILES_DIR/relay.log" 2>&1 &
+            "$BROWSE_BIN" serve </dev/null >>"$BROWSE_FILES_DIR/relay.log" 2>&1 8>&- &
 
         local waited=0
         while [ "$waited" -lt 25 ]; do
@@ -141,37 +137,13 @@ ensure_host_browse_relay() {
     ) 8>"$BROWSE_FILES_DIR/.relay.lock"
 }
 
-if [ "${USE_BWRAP:-1}" = "0" ]; then
-    if [ -e "$PROJECT_DIR/.pq" ] || [ -L "$PROJECT_DIR/.pq" ]; then
-        echo "error: $PROJECT_DIR/.pq is present and cannot be screened when USE_BWRAP=0" >&2
-        exit 1
-    fi
-    if [ "$WANT_BROWSE" = 1 ]; then
-        ensure_host_browse_relay
-        export OPENCODE_BROWSER_PORT="$BROWSE_PORT"
-        export OPENCODE_BROWSER_AUTOSTART="0"
-        export OPENCODE_BROWSER_FILE_ROOTS="$BROWSE_FILES_DIR"
-        export OPENCODE_BROWSER_AUTO_UPDATE="off"
-        export OPENCODE_BROWSER_UPDATE_CHECK="0"
-    fi
-    echo "agent dir  : $AGENT_DIR"
-    echo "project dir: $PROJECT_DIR"
-    echo "sandbox    : disabled (USE_BWRAP=0)"
-    echo "model      : ${PQ_MODEL:-(default)}"
-    echo "web mode   : ${PQ_PLAYWRIGHT:-1 (default: 1=Chrome browse, 2=lite HTTP, 0=none)}"
-    cd "$PROJECT_DIR"
-    exec python3 -u "$AGENT_DIR/agent.py"
-fi
-
 if ! command -v bwrap &>/dev/null; then
     echo "error: bwrap not found. install with: sudo apt install bubblewrap" >&2
     exit 1
 fi
 
 ENV_ARGS=()
-for name in PQ_MODEL PQ_PLAYWRIGHT PQ_OPENCODE PQ_BROWSE_ASSIST \
-            PQ_PREVIOUS_SESSIONS PQ_LOCAL_URL PQ_LOCAL_MODEL \
-            PQ_THINK_TEMP PQ_GEN_TEMP PQ_REASONING_EFFORT PQ_DEBUG_PROMPTS; do
+for name in PQ_MODEL PQ_BROWSE PQ_DEBUG_PROMPTS; do
     if [ -n "${!name:-}" ]; then
         ENV_ARGS+=(--setenv "$name" "${!name}")
     fi
@@ -185,14 +157,13 @@ if [ -n "${PQ_API_KEY:-}" ]; then
     ENV_ARGS+=(--setenv PQ_API_KEY_FD 9)
 fi
 
-# OpenCode browse: gated strictly on PQ_PLAYWRIGHT=1 so non-browser runs (0 or 2)
+# OpenCode browse: gated strictly on PQ_BROWSE=1 so non-browser runs (0 or 2)
 # never mount Chrome pairing tokens (~/.local/share/browse/browser-tokens.json)
 # and never start a host relay.
 BROWSE_ARGS=()
 if [ "$WANT_BROWSE" = 1 ]; then
     ensure_host_browse_relay
     ENV_ARGS+=(--setenv PQ_HOST_PID "$$"
-               --setenv OPENCODE_BROWSER_PORT "$BROWSE_PORT"
                --setenv OPENCODE_BROWSER_AUTOSTART "0"
                --setenv OPENCODE_BROWSER_FILE_ROOTS "$BROWSE_FILES_DIR"
                --setenv OPENCODE_BROWSER_AUTO_UPDATE "off"
@@ -246,13 +217,8 @@ fi
 echo "agent dir  : $AGENT_DIR"
 echo "project dir: $PROJECT_DIR"
 echo "model      : ${PQ_MODEL:-(default)}"
-echo "web mode   : ${PQ_PLAYWRIGHT:-1 (default: 1=Chrome browse, 2=lite HTTP, 0=none)} (assist=${PQ_BROWSE_ASSIST:-0})"
-if [ "${PQ_OPENCODE:-0}" = "1" ]; then
-    echo "identity   : opencode (PQ_OPENCODE=1)"
-else
-    echo "identity   : pq-agent (PQ_OPENCODE=${PQ_OPENCODE:-0})"
-fi
-echo "session    : previous_sessions=${PQ_PREVIOUS_SESSIONS:-1} gpu=$gpu_bound"
+echo "web mode   : ${PQ_BROWSE:-1 (default: 1=Chrome browse, 2=lite HTTP, 0=none)}"
+echo "gpu        : $gpu_bound"
 if [ ${#PQ_ARGS[@]} -gt 0 ]; then
     echo ".pq        : present in the project, screened behind an empty tmpfs"
 fi

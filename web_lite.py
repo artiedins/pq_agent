@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 
-# web_lite.py: the PQ_PLAYWRIGHT=2 web backend. Plain HTTP with static HTML
+# web_lite.py: the PQ_BROWSE=2 web backend. Plain HTTP with static HTML
 # extraction, no Node, no browser, no MCP. Built for low-memory hosts
 # (Raspberry Pi Zero class); see previous_sessions/001_report.md for the plan
 # this implements. Public entry points return model-facing text and never
