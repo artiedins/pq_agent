@@ -86,36 +86,7 @@ MODEL_REGISTRY = {
     "or-step5": {"provider": "openrouter", "model": "stepfun/step-5", "endpoint": "stepfun/fp8"},
     "or-terra56": {"provider": "openrouter", "model": "openai/gpt-5.6-terra", "endpoint": "azure"},
     "or-terra61": {"provider": "openrouter", "model": "openai/gpt-6.1-terra", "endpoint": "azure"},
-    "qwen4-ablit": {"provider": "local", "model": "Qwen4-35B-A3B:abliterated"},
-    #
-    "qwen4-high": {"provider": "local", "model": "Qwen4-35B-A3B", "effort": "high"},
-    "qwen4-low": {"provider": "local", "model": "Qwen4-35B-A3B", "effort": "low"},
-    # SparkChonk disables MTP and screen speculation whenever temperature > 0.
-    "mistral5n-max": {"provider": "local", "model": "sparkchonk-nano", "effort": "max", "temperature": 0.0},
-    "mistral5n-high": {"provider": "local", "model": "sparkchonk-nano", "effort": "high", "temperature": 0.0},
-    "mistral5n-low": {"provider": "local", "model": "sparkchonk-nano", "effort": "low", "temperature": 0.0},
-    "mistral5n-t1-high": {"provider": "local", "model": "sparkchonk-nano", "effort": "high", "temperature": 1.0, "min_p": 0.005},
-    # TensorFold bit-exact LBF11 BF16 dense/head + MXFP4 experts + Tree-DFlash2 (keeps drafting at T=1.0).
-    "mistral5n-tf-max": {"provider": "local", "model": "mistral5n-tf", "effort": "max", "temperature": 1.0, "min_p": 0.005},
-    "mistral5n-tf-high": {"provider": "local", "model": "mistral5n-tf", "effort": "high", "temperature": 1.0, "min_p": 0.005},
-    "mistral5n-tf-low": {"provider": "local", "model": "mistral5n-tf", "effort": "low", "temperature": 1.0, "min_p": 0.005},
-    # MiaAI-Lab nemochonk-engine (MXFP8 dense/GDP/LM-head + MXFP4 experts + PCA-256 MTP=3 at T=1.0).
-    "mistral5n-mia-max": {"provider": "local", "model": "mistral5n-mia", "effort": "max", "temperature": 1.0, "min_p": 0.005},
-    "mistral5n-mia-high": {"provider": "local", "model": "mistral5n-mia", "effort": "high", "temperature": 1.0, "min_p": 0.005},
-    "mistral5n-mia-low": {"provider": "local", "model": "mistral5n-mia", "effort": "low", "temperature": 1.0, "min_p": 0.005},
-    # Tenyak v0.11.2 (native MXFP4/MXFP8/BF16 + BF16 KV + exact MTP + preserves [THINK] at T=1.0).
-    "mistral5n-tenyak-max": {"provider": "local", "model": "mistral5n-tenyak", "effort": "max", "temperature": 1.0, "min_p": 0.005},
-    "mistral5n-tenyak-high": {"provider": "local", "model": "mistral5n-tenyak", "effort": "high", "temperature": 1.0, "min_p": 0.005},
-    "mistral5n-tenyak-low": {"provider": "local", "model": "mistral5n-tenyak", "effort": "low", "temperature": 1.0, "min_p": 0.005},
-    "glimmer15-xhigh": {"provider": "local", "model": "muse-glimmer", "effort": "xhigh"},
-    "glimmer15-high": {"provider": "local", "model": "muse-glimmer", "effort": "high"},
-    "glimmer15-t07-high": {"provider": "local", "model": "muse-glimmer", "effort": "high", "temperature": 0.7},
-    "glimmer15-low": {"provider": "local", "model": "muse-glimmer", "effort": "low"},
-    # Muse Glimmer 1.5 Q8_0 GGUF + Q8_0 DFlash-2 + Q8_0 vision via official llama.cpp CUDA 13 (higher writing fidelity vs 4-bit).
-    "glimmer15-q8-xhigh": {"provider": "local", "model": "muse-glimmer-q8", "effort": "xhigh"},
-    "glimmer15-q8-high": {"provider": "local", "model": "muse-glimmer-q8", "effort": "high"},
-    "glimmer15-q8-t07-high": {"provider": "local", "model": "muse-glimmer-q8", "effort": "high", "temperature": 0.7},
-    "glimmer15-q8-low": {"provider": "local", "model": "muse-glimmer-q8", "effort": "low"},
+    "mistral5n": {"provider": "local", "model": "mistral5n-mia", "effort": "high", "temperature": 1.0, "min_p": 0.005},
     "or-glimmer15d": {"provider": "openrouter", "model": "meta/muse-glimmer-1.5", "endpoint": "deepinfra/fp4", "context_window": 1048576},
     "or-glimmer15i": {"provider": "openrouter", "model": "meta/muse-glimmer-1.5", "endpoint": "inworld", "context_window": 1048576},
     "or-mistral5n": {"provider": "openrouter", "model": "mistralai/mistral-5-nano", "endpoint": "mistral/zdr", "context_window": 1048576},
@@ -226,7 +197,7 @@ def configure_api():
         sys.exit("Error: PQ_API_KEY is required for model '" + MODEL_ID + "' (" + _PROVIDER + ").")
     _API_URL = urls[_PROVIDER]
     _API_HEADERS = {"Content-Type": "application/json", "User-Agent": USER_AGENT}
-    if _API_KEY:
+    if _API_KEY and _PROVIDER != "local":
         _API_HEADERS["Authorization"] = "Bearer " + _API_KEY
     if _PROVIDER == "openrouter":
         _API_HEADERS.update({"X-Title": AGENT_NAME, "HTTP-Referer": AGENT_REPO_URL, "X-OpenRouter-Categories": "productivity,cli-agent"})
@@ -319,6 +290,8 @@ def verify_local_server():
                 served.append((str(parent) + ":" + str(eid)) if parent else str(eid))
         served_str = ", ".join(served) if served else "(none)"
         sys.exit("Error: local server at " + models_url + " does not serve '" + _MODEL_STRING + "'. Served models: " + served_str)
+    if max_model_len != _cfg("context_window"):
+        sys.exit(f"Error: {_MODEL_STRING} reports max_model_len={max_model_len}; expected {_cfg('context_window')}.")
     _SERVED_CONTEXT_WINDOW = max_model_len
     return {"url": models_url, "max_model_len": max_model_len}
 
@@ -1678,6 +1651,26 @@ def _pretrim_for_compaction(history, compaction_max_tok, state=None, known_promp
     return True
 
 
+def _usage_counters(state):
+    # A delta across the whole summary path includes rejected attempts and
+    # tool-choice fallbacks. These counters already contribute to run totals.
+    keys = ("api_attempts", "api_responses", "api_seconds", "prompt_tokens_total", "cached_tokens_total", "completion_tokens_total", "generated_tokens_total", "reasoning_tokens_total")
+    return {k.removesuffix("_total"): state[k] for k in keys if k in state}
+
+
+def _record_summary_usage(state, before, response):
+    totals = state.setdefault("summary_usage", {})
+    usage = {}
+    for key, value in _usage_counters(state).items():
+        delta = value - before.get(key, 0)
+        totals[key] = totals.get(key, 0) + delta
+        usage[key] = round(delta, 3) if key == "api_seconds" else delta
+    # Engine timings describe the returned response, not the whole retry loop.
+    if response and isinstance(response.get("nemochonk_metrics"), dict):
+        usage["nemochonk_metrics"] = response["nemochonk_metrics"]
+    return usage
+
+
 def chat(messages, tools, new_messages, state, session_messages, journal=None):
     _wrap_new_tool_results(new_messages)
     new_prompt_tokens = est_messages_tokens(new_messages)
@@ -1740,6 +1733,7 @@ def chat(messages, tools, new_messages, state, session_messages, journal=None):
         apply_reasoning(compaction_payload)
 
         summary = None
+        before_summary = _usage_counters(state)
         used_auto_tool_choice = compaction_tool_choice == "auto"
         try:
             resp_json = post_with_retry(compaction_payload, attempts=10, state=state).json()
@@ -1789,6 +1783,7 @@ def chat(messages, tools, new_messages, state, session_messages, journal=None):
             if not summary:
                 print(ts() + "  [warn] compaction returned no usable summary")
 
+        summary_usage = _record_summary_usage(state, before_summary, resp_json)
         fresh_runtime = get_state_of_system()
 
         if summary:
@@ -1832,6 +1827,7 @@ def chat(messages, tools, new_messages, state, session_messages, journal=None):
                 "compaction",
                 {
                     "compaction_index": state["compaction_count"],
+                    "usage": summary_usage,
                     "from_window": from_win,
                     "to_window": to_win,
                     "pre_context_tokens": pre_prompt_total_context,
@@ -4695,6 +4691,7 @@ def make_system_prompt():
         "Unlike other harnesses, it has a more autonomous workflow: initial user prompt, agent tool calling, final task report. Here are some details:\n"
         "- Your task arrives right after this prompt from `project.md` (optional) and `p.md`, so there is no need to re-read or edit them. Nobody sits at a terminal to answer questions or approve steps (occasional mid-run steering arrives between turns as `.inbox` notices), so drive the task end to end on your own judgment.\n"
         "- Make at least one tool call on every working turn, batching independent calls in parallel whenever targets are known, and include a brief status line of text for the operator watching the log. A text-only reply tells the harness you are finished, so never send a text-only turn just to wait on a background job.\n"
+        "- When the next check is routine and its result will decide what to do, run it promptly; reserve extended reasoning for ambiguous decisions, derivations, and debugging.\n"
         "- Context and durable state: the `[status]` line appended after tool-call turns reports `ctx` as a percentage of the compaction threshold, so start preparing for compaction once `ctx` reaches the 90s. "
         "When context fills, the harness disables tools for one turn and asks for a text-only handoff summary, which is the only text-only turn that continues the run. "
         "Because only disk files survive compaction verbatim, put deliverables in the workspace (prefer relative paths so scripts work in either mode), keep throwaway probes in `/tmp/pq_scratch`, and use `NOTES.md` as your private working memory across compactions and future sessions. "
@@ -4873,6 +4870,8 @@ def write_stats(state, start_time, outcome="completed", tool_calls_total=0, turn
         eff_effort = _cfg("effort", "high")
         eff_temp = _cfg("temperature")
         f.write("model_id: " + MODEL_ID + "\n")
+        if _cfg("min_p") is not None:
+            f.write("min_p: " + str(_cfg("min_p")) + "\n")
         f.write("served_model: " + _yaml_quote(_MODEL_STRING) + "\n")
         f.write("provider: " + _PROVIDER + "\n")
         f.write("effort: " + str(eff_effort) + "\n")
@@ -4888,6 +4887,10 @@ def write_stats(state, start_time, outcome="completed", tool_calls_total=0, turn
             f.write("web_fallback_used: true\n")
         f.write("\n")
         f.write("compactions: " + str(state["compaction_count"]) + "\n")
+        if state.get("summary_usage"):
+            f.write("summary_usage:\n")
+            for key, value in state["summary_usage"].items():
+                f.write(f"  {key}: {round(value, 3)}\n")
         f.write("peak_context_tokens: " + str(peak_ctx) + "\n")
         f.write("final_context_tokens: " + str(state["last_post_tokens"]) + "\n")
         f.write("api_attempts: " + str(state.get("api_attempts", 0)) + "\n")
@@ -5235,6 +5238,8 @@ def _extract_turn_usage(response, state):
         out["reasoning_tokens"] = c_det["reasoning_tokens"]
     if isinstance(p_det, dict) and type(p_det.get("cached_tokens")) is int:
         out["cached_tokens"] = p_det["cached_tokens"]
+    if isinstance(response.get("nemochonk_metrics"), dict):
+        out["nemochonk_metrics"] = response["nemochonk_metrics"]
     if state.get("last_turn_api_seconds") is not None:
         out["api_seconds"] = state["last_turn_api_seconds"]
     return out or None
@@ -5343,6 +5348,7 @@ def main():
             {
                 "session_id": SESSION_ID,
                 "model_id": MODEL_ID,
+                "min_p": _cfg("min_p"),
                 "served_model": _MODEL_STRING,
                 "provider": _PROVIDER,
                 "effort": eff_effort,
