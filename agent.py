@@ -46,6 +46,7 @@ MODEL_REGISTRY = {
     "go-glm53f": {"provider": "opencode-go", "model": "glm-5.3-flash"},
     "go-beam": {"provider": "opencode-go", "model": "beam-contributor"},
     "go-iceman": {"provider": "opencode-go", "model": "iceman-contributor-free"},
+    "go-kimi32f": {"provider": "opencode-go", "model": "kimi-k3.2-flash"},
 }
 
 
