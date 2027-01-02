@@ -30,8 +30,15 @@ from email.utils import parsedate_to_datetime
 from flowmark import reformat_file
 
 MODEL_REGISTRY = {
-    "or-astra63": {"provider": "openrouter", "model": "openai/gpt-6.3-astra:floor"},
-    "or-neon": {"provider": "openrouter", "model": "google/gemini-4-neon:floor"},
+    "or-astra63": {"provider": "openrouter", "model": "openai/gpt-6.3-astra", "endpoint": "amazon-bedrock/global"},
+    "or-ergo1": {"provider": "openrouter", "model": "amazon/ergo-1.0", "endpoint": "wafer/mxfp4"},
+    "or-hydro": {"provider": "openrouter", "model": "google/gemini-4-hydrogen", "endpoint": "google-ai-studio/flex"},
+    "or-neon": {"provider": "openrouter", "model": "google/gemini-4-neon", "endpoint": "google-ai-studio/flex"},
+    "or-helium": {"provider": "openrouter", "model": "google/gemini-helium", "endpoint": "google-ai-studio/flex"},
+    "or-mistral5f": {"provider": "openrouter", "model": "mistralai/mistral-5-flash", "endpoint": "mistral/zdr"},
+    "or-nexic": {"provider": "openrouter", "model": "nex-agi/nex-ic", "endpoint": "nex-agi/fp8"},
+    "or-prime4": {"provider": "openrouter", "model": "prime-intellect/intellect-4", "endpoint": "primeintellect/mxfp8"},
+    "or-hy41f": {"provider": "openrouter", "model": "tencent/hy4.1-flash", "endpoint": "tencent/fp8"},
     #
     "mistral5n": {"provider": "local", "model": "mistral5n-mia", "effort": "high", "temperature": 1.0, "min_p": 0.005},
     #

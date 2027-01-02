@@ -1,0 +1,16 @@
+or-neon TT 143, TC 175, TK 0.42, TMin 50.0, TH 82.9%, CH 94.5%, score 92.5
+or-astra63 TT 119, TC 129, TK 0.02, TMin 12.3, TH 54.7%, CH 98.4%, score 65.0
+or-helium TT 165, TC 205, TK 0.30, TMin 23.6, TH 83.3%, CH 94.4%, score 57.5
+or-hydro TT 217, TC 283, TK 0.70, TMin 48.9, TH 91.6%, CH 94.2%, score 55.0
+or-ergo1a TT 207, TC 219, TK 0.37, TMin 29.3, TH 88.8%, CH 97.5%, score 45.0
+go-dsv41f TT 311, TC 315, TK 0.59, TMin 72.5, TH 85.2%, CH 97.2%, score 42.5
+go-kimi32f TT 127, TC 141, TK 0.15, TMin 17.6, TH 71.4%, CH 98.9%, score 37.5
+or-mistral5f TT 185, TC 199, TK 0.16, TMin 19.7, TH 78.9%, CH 98.7%, score 35.0
+go-ember11 TT 165, TC 168, TK 0.17, TMin 13.5, TH 83.1%, CH 98.1%, score 32.5
+go-savant15 TT 492, TC 508, TK 1.42, TMin 185.8, TH 90.4%, CH 95.2%, score 32.5
+or-hy41fa TT 261, TC 261, TK 0.19, TMin 35.1, TH 81.7%, CH 98.7%, score 32.5
+go-hy4f TT 249, TC 249, TK 0.17, TMin 31.1, TH 82.8%, CH 98.0%, score 27.5
+mistral5n TT 215, TC 223, TK 0.19, TMin 55.0, TH 82.6%, CH 98.5%, score 20.0
+go-iceman TT 88, TC 92, TK 0.11, TMin 33.0, TH 77.5%, CH 96.7%, score 17.5
+go-beam TT 56, TC 55, TK 0.02, TMin 4.1, TH 68.0%, CH 96.4%, score 15.0
+or-prime4 TT 264, TC 264, TK 0.08, TMin 13.7, TH 71.2%, CH 98.2%, score 7.5
